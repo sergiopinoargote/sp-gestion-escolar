@@ -15,6 +15,8 @@
     "db:deploy": "npm run db:deploy -w @sge/api",
     "db:seed": "npm run db:seed -w @sge/api",
     "start:api": "npm run start -w @sge/api",
-    "test:api": "npm run test:api -w @sge/api"
+    "test:api": "npm run test:api -w @sge/api",
+    "db:demo": "npm run db:demo -w @sge/api",
+    "dev:web": "npm run dev -w @sge/web"
   }
 }

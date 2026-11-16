@@ -8,3 +8,5 @@ dist/
 .DS_Store
 uploads/
 .pgdata/
+next-env.d.ts
+*.tsbuildinfo

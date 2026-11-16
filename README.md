@@ -18,7 +18,8 @@ Sistema de gestión escolar (LMS/SIS) multi-país. Perfiles iniciales: Ecuador e
 | API: tareas, entregas, calificación con rúbrica, promedio del periodo | `apps/api/src/modules/assignments`, `apps/api/src/modules/gradebook` | Implementado y probado |
 | API: libro de calificaciones, cierre de periodo, nota anual, recuperación, conducta, boletín en tiempo real | `apps/api/src/modules/gradebook` | Implementado y probado |
 | API: boletín en PDF, incidencias, analítica, panel personal | `docs/api-endpoints.md` | Solo diseño |
-| Frontend | `apps/web` | Vacío |
+| Frontend (Next.js) | `apps/web` | Pantallas de plataforma, dirección, docente, estudiante y representante, en español e italiano; probado en el navegador |
+| Administración de la plataforma | `apps/api/src/modules/platform`, `apps/web/src/app/(app)/plataforma` | Ver y crear instituciones y entrar a gestionar cualquiera |
 
 ## Puesta en marcha
 
@@ -34,7 +35,21 @@ npm run build
 npm run db:deploy
 npm run db:seed
 npm run start:api                  # http://localhost:3000/api/v1
+npm run db:demo                    # opcional, con la API en marcha: escuelas de demostración
+npm run dev:web                    # http://localhost:3001
 ```
+
+La web reenvía `/api/v1` a la API (variable `API_ORIGIN`, por defecto `http://localhost:3000`).
+
+Administrador de la plataforma: lo crea `db:seed` con `SUPER_ADMIN_EMAIL` y `SUPER_ADMIN_PASSWORD` de
+`apps/api/.env` (mínimo 12 caracteres). Entra al panel «Instituciones», desde donde puede crear instituciones con
+su dirección y entrar a gestionar cualquiera de ellas como si fuera su director.
+
+La interfaz se muestra en el idioma de la institución: español para Ecuador e italiano para Italia.
+
+Cuentas de demostración que crea `db:demo` (contraseña: `SEED_PASSWORD`): `director.ec`, `docente.ec`,
+`estudiante.ec`, `representante.ec`, `director.it`, `docente.it`, `studente.it` y `genitore.it`, todas con
+el dominio `@demo.sge.test`.
 
 Con Docker en lugar de Postgres local: `docker compose up -d` sustituye a `initdb`, `db:start` y `createdb`.
 
@@ -43,7 +58,7 @@ Con Docker en lugar de Postgres local: `docker compose up -d` sustituye a `initd
 ```bash
 npm test          # demo del motor de calificaciones
 npm run typecheck
-npm run test:api  # 78 comprobaciones; usa su propia base (sge_escolar_test), recreada en cada ejecución
+npm run test:api  # 86 comprobaciones; usa su propia base (sge_escolar_test), recreada en cada ejecución
 ```
 
 ## Usuarios de demostración
@@ -76,9 +91,9 @@ La contraseña es el valor de `SEED_PASSWORD` en `apps/api/.env`.
 
 ## Pendientes conocidos
 
-- Activación de cuentas: un usuario creado sin contraseña queda `INVITED` y no puede entrar; falta el flujo de invitación por correo.
-- Horario semanal (`PUT /course-subjects/:id/schedule`) e importación de usuarios por CSV.
-- Retirar o trasladar una matrícula.
+- Activación de cuentas por correo: hoy la dirección asigna la contraseña desde «Usuarios».
+- Horario semanal, importación de usuarios por CSV, y retirar o trasladar una matrícula.
 - Reabrir un periodo cerrado (hoy el cierre es definitivo).
-- Boletín y actas en PDF.
+- Boletín y actas en PDF (hoy se imprimen desde el navegador), incidencias disciplinarias y tablero analítico.
+- Rúbricas en la interfaz del docente (la API ya las admite).
 - Archivos: solo almacenamiento local (`apps/api/uploads`); falta el adaptador S3.

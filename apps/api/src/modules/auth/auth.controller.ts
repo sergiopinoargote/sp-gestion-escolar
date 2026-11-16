@@ -7,10 +7,10 @@ import { env } from '../../config/env';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 
-const REFRESH_COOKIE = 'refresh_token';
+export const REFRESH_COOKIE = 'refresh_token';
 
 // El refresh token solo viaja en cookie httpOnly y solo a las rutas de /auth.
-const cookieOptions: CookieOptions = {
+export const cookieOptions: CookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
   secure: env.isProduction,
@@ -53,6 +53,6 @@ export class AuthController {
 
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
-    return this.auth.me(user.id);
+    return this.auth.me(user);
   }
 }

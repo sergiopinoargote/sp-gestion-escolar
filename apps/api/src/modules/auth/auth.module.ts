@@ -7,5 +7,6 @@ import { AuthService } from './auth.service';
   imports: [CountryConfigModule],
   controllers: [AuthController],
   providers: [AuthService],
+  exports: [AuthService],
 })
 export class AuthModule {}

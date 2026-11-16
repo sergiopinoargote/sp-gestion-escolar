@@ -233,13 +233,15 @@ model UserRole {
 }
 
 model RefreshToken {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @db.Uuid
-  tokenHash String    @unique // nunca se guarda el token en claro
-  userAgent String?
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @db.Uuid
+  tokenHash           String    @unique // nunca se guarda el token en claro
+  userAgent           String?
+  /// Institución que está gestionando un administrador de plataforma (null = la suya).
+  activeInstitutionId String?   @db.Uuid
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  createdAt           DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

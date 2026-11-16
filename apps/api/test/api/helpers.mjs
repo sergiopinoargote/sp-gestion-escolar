@@ -9,6 +9,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export const BASE = process.env.API_URL ?? `http://localhost:${process.env.PORT ?? 3000}/api/v1`;
 export const PASSWORD = process.env.SEED_PASSWORD;
+export const ADMIN = { email: process.env.SUPER_ADMIN_EMAIL, password: process.env.SUPER_ADMIN_PASSWORD };
 
 export async function call(method, path, { token, body, cookie } = {}) {
   const response = await fetch(BASE + path, {

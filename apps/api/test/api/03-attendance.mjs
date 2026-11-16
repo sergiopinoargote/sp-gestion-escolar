@@ -50,6 +50,14 @@ await check('solo el personal del curso registra o ve la hoja', async () => {
   assert.equal((await bulk(ec.director, { date: '2026-10-05', records: [{ enrollmentId: ec.anaEnrollment, status: 'ABSENT' }] })).status, 200);
 });
 
+await check('/auth/me lista los estudiantes vinculados: el propio estudiante y los hijos', async () => {
+  const self = (await call('GET', '/auth/me', { token: ec.ana.token })).data.students;
+  assert.deepEqual(self.map((s) => [s.firstName, s.isSelf, s.course]), [['Ana', true, '9.º EGB A']]);
+  const mother = (await call('GET', '/auth/me', { token: ec.guardian.token })).data.students;
+  assert.deepEqual(mother.map((s) => [s.studentId, s.isSelf]), [[ec.ana.student.studentId, false]]);
+  assert.deepEqual((await call('GET', '/auth/me', { token: ec.teacher.token })).data.students, []);
+});
+
 await check('quién ve la asistencia de Ana: ella, su madre, su docente y el director', async () => {
   const path = `/students/${ec.ana.student.studentId}/attendance`;
   for (const token of [ec.ana.token, ec.guardian.token, ec.uncle.token, ec.teacher.token, ec.director]) {

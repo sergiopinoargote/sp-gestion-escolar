@@ -133,6 +133,13 @@ export class UpdateUserDto {
   @IsIn(['ACTIVE', 'SUSPENDED'])
   status?: 'ACTIVE' | 'SUSPENDED';
 
+  /** Nueva contraseña. Activa una cuenta invitada y cierra las sesiones abiertas. */
+  @IsOptional()
+  @IsString()
+  @MinLength(10)
+  @MaxLength(200)
+  password?: string;
+
   @IsOptional()
   @ValidateNested()
   @Type(() => StudentInputDto)

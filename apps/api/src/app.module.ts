@@ -15,6 +15,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CountryConfigModule } from './modules/country-config/country-config.module';
 import { FilesModule } from './modules/files/files.module';
 import { GradebookModule } from './modules/gradebook/gradebook.module';
+import { PlatformModule } from './modules/platform/platform.module';
 import { HealthController } from './modules/health/health.controller';
 import { UsersModule } from './modules/users/users.module';
 
@@ -36,6 +37,7 @@ import { UsersModule } from './modules/users/users.module';
     AttendanceModule,
     AssignmentsModule,
     GradebookModule,
+    PlatformModule,
   ],
   controllers: [HealthController],
   providers: [

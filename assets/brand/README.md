@@ -1,7 +1,7 @@
 # Marca — SP Gestión Escolar
 
-- `logo.webp`: logo original (1024 × 1024).
-- `logo.png`: la misma imagen en PNG, para generar iconos.
+- `logo.png`: logo de trabajo (1024 × 1024), sin la marca de agua del generador de imágenes.
+- `logo-original.webp`: la imagen tal como se recibió, con la marca de agua en la esquina inferior derecha.
 
 ## Colores (tomados de los píxeles del logo)
 

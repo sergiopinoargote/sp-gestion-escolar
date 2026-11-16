@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   'conduct:write': 'Registrar conducta e incidencias',
   'reports:generate': 'Generar boletines y actas',
   'analytics:read': 'Ver el tablero analítico',
+  'platform:manage': 'Administrar la plataforma: instituciones y acceso a todas ellas',
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -27,7 +28,7 @@ const ALL = Object.keys(PERMISSIONS) as PermissionKey[];
 
 export const ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
   SUPER_ADMIN: ALL,
-  DIRECTOR: ALL.filter((p) => p !== 'submissions:write' && p !== 'justifications:submit'),
+  DIRECTOR: ALL.filter((p) => !['submissions:write', 'justifications:submit', 'platform:manage'].includes(p)),
   TEACHER: [
     'academic:read',
     'attendance:write',

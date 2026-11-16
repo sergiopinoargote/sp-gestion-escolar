@@ -82,6 +82,16 @@ export class GradebookController {
     return this.items.setSupplementary(user, id, dto.score);
   }
 
+  @Get('courses/:courseId/conduct-grades')
+  @RequirePermissions('academic:read')
+  listConduct(
+    @CurrentUser() user: AuthUser,
+    @Param('courseId', ParseUUIDPipe) courseId: string,
+    @Query() query: GradebookQueryDto,
+  ) {
+    return this.conduct.list(user, courseId, query.periodId);
+  }
+
   @Put('courses/:courseId/conduct-grades')
   @RequirePermissions('conduct:write')
   saveConduct(@CurrentUser() user: AuthUser, @Param('courseId', ParseUUIDPipe) courseId: string, @Body() dto: ConductDto) {

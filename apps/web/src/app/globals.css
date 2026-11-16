@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  /* Marca SP (tomada del logo) */
+  --color-ink: #0e1b30;
+  --color-navy: #162640;
+  --color-navy-soft: #24375a;
+  --color-gold: #edca6b;
+  --color-gold-muted: #c1a968;
+
+  /* Superficies y texto */
+  --color-board: #eef1f5;
+  --color-line: #d9dee6;
+  --color-text: #1b2433;
+  --color-muted: #5b6577;
+
+  /* Estados de asistencia y notas */
+  --color-present: #2f7d5b;
+  --color-absent: #b4443c;
+  --color-late: #9a5f0c;
+  --color-early: #6b5aa6;
+  --color-justified: #3b6ea8;
+
+  --font-serif: var(--font-source-serif), Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-public-sans), system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  background: var(--color-board);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Cifras de notas: alineadas en columna, como en una libreta. */
+.figures {
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-muted);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

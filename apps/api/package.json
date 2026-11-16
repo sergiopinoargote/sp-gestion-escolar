@@ -11,7 +11,8 @@
     "db:generate": "prisma generate",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed/seed.ts",
-    "test:api": "sh test/run-api-tests.sh"
+    "test:api": "sh test/run-api-tests.sh",
+    "db:demo": "node prisma/seed/demo.mjs"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

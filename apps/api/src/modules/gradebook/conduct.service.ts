@@ -14,6 +14,37 @@ export class ConductService {
     private readonly countryConfigs: CountryConfigService,
   ) {}
 
+  /** Conducta registrada en un periodo, con la nómina del curso. */
+  async list(user: AuthUser, courseId: string, periodId: string) {
+    const course = await this.prisma.course.findFirst({
+      where: { id: courseId, academicYear: { institutionId: user.institutionId } },
+      include: { academicYear: { include: { periods: true } }, courseSubjects: { select: { teacherId: true } } },
+    });
+    if (!course) throw new AppException(404, 'COURSE_NOT_FOUND', 'El curso no existe.');
+    const isDirector = user.roles.includes('DIRECTOR') || user.roles.includes('SUPER_ADMIN');
+    const teaches = course.tutorId === user.id || course.courseSubjects.some((cs) => cs.teacherId === user.id);
+    if (!isDirector && !teaches) throw new AppException(403, 'FORBIDDEN', 'Solo puedes ver la conducta de tus cursos.');
+    const period = course.academicYear.periods.find((p) => p.id === periodId);
+    if (!period) throw invalid('INVALID_PERIOD', 'El periodo no pertenece al año lectivo de este curso.');
+
+    const enrollments = await this.prisma.enrollment.findMany({
+      where: { courseId, status: 'ACTIVE', student: { user: { deletedAt: null } } },
+      include: { student: { include: { user: true } }, conductGrades: { where: { periodId } } },
+      orderBy: [{ student: { user: { lastName: 'asc' } } }, { student: { user: { firstName: 'asc' } } }],
+    });
+    return {
+      period: { id: period.id, name: period.name, isClosed: period.isClosed },
+      canEdit: (isDirector || course.tutorId === user.id) && !period.isClosed,
+      rows: enrollments.map((e) => ({
+        enrollmentId: e.id,
+        student: `${e.student.user.lastName}, ${e.student.user.firstName}`,
+        score: e.conductGrades[0]?.score == null ? null : Number(e.conductGrades[0].score),
+        qualitativeCode: e.conductGrades[0]?.qualitativeCode ?? null,
+        comment: e.conductGrades[0]?.comment ?? null,
+      })),
+    };
+  }
+
   /** Conducta del periodo. La registra el tutor del curso o el director. */
   async save(user: AuthUser, courseId: string, dto: ConductDto) {
     const course = await this.prisma.course.findFirst({

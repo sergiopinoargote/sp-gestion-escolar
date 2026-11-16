@@ -95,6 +95,20 @@ async function main() {
   await seedUser(schoolEc.id, 'TEACHER', 'docente.ec@demo.sge.test', 'María', 'Andrade', passwordHash);
   await seedUser(schoolIt.id, 'DIRECTOR', 'director.it@demo.sge.test', 'Luca', 'Bianchi', passwordHash);
 
+  // Administración de la plataforma: una institución interna (oculta en los listados) y su cuenta.
+  const adminEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.SUPER_ADMIN_PASSWORD;
+  if (adminEmail && adminPassword) {
+    if (adminPassword.length < 12) throw new Error('SUPER_ADMIN_PASSWORD debe tener al menos 12 caracteres.');
+    const platform =
+      (await prisma.institution.findFirst({ where: { settings: { path: ['platform'], equals: true } } })) ??
+      (await prisma.institution.create({
+        data: { countryConfigId: ec.id, name: 'SP Gestión Escolar — Plataforma', settings: { platform: true } },
+      }));
+    await seedUser(platform.id, 'SUPER_ADMIN', adminEmail, 'Administración', 'SP', await hashPassword(adminPassword));
+    console.log('Administrador de plataforma: %s', adminEmail);
+  }
+
   console.log('Seed completado: 5 roles, %d permisos, 2 países, 2 instituciones, 3 usuarios.', Object.keys(PERMISSIONS).length);
 }
 

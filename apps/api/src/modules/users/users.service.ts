@@ -103,9 +103,12 @@ export class UsersService {
     if (dto.student && !user.studentProfile) {
       throw invalid('NOT_A_STUDENT', 'Este usuario no tiene perfil de estudiante.');
     }
-    if (dto.status === 'ACTIVE' && user.status === 'INVITED') {
-      throw invalid('ACCOUNT_NOT_ACTIVATED', 'La cuenta aún no tiene contraseña; no se puede activar a mano.');
+    if (dto.status === 'ACTIVE' && user.status === 'INVITED' && !dto.password) {
+      throw invalid('ACCOUNT_NOT_ACTIVATED', 'La cuenta aún no tiene contraseña; asígnale una para activarla.');
     }
+    const passwordHash = dto.password ? await hashPassword(dto.password) : undefined;
+    // Asignar contraseña a una cuenta invitada la activa, salvo que se pida suspenderla.
+    const status = dto.status ?? (dto.password && user.status === 'INVITED' ? 'ACTIVE' : undefined);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -115,9 +118,11 @@ export class UsersService {
           lastName: dto.lastName?.trim(),
           nationalId: dto.nationalId?.trim(),
           phone: dto.phone?.trim(),
-          status: dto.status,
+          status,
+          passwordHash,
         },
       });
+      if (passwordHash) await this.revokeSessions(tx, id);
       if (dto.student) {
         await tx.studentProfile.update({
           where: { userId: id },
