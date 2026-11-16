@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { Public_Sans, Source_Serif_4 } from 'next/font/google';
+import { Fraunces, Manrope } from 'next/font/google';
 import { SessionProvider } from '@/lib/session';
 import './globals.css';
 
-const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-source-serif', display: 'swap' });
-const sans = Public_Sans({ subsets: ['latin'], variable: '--font-public-sans', display: 'swap' });
+const serif = Fraunces({ subsets: ['latin'], variable: '--font-fraunces', display: 'swap' });
+const sans = Manrope({ subsets: ['latin'], variable: '--font-manrope', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'SP Gestión Escolar',

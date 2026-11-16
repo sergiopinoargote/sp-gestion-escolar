@@ -26,7 +26,7 @@ export function TeacherClasses() {
   if (mine.length === 0) return <Empty title={t('classes.none')}>{t('classes.noneHint')}</Empty>;
 
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-lg bg-white ring-1 ring-line">
+    <ul className="divide-y divide-line overflow-hidden rounded-[24px] bg-surface ring-1 ring-line">
       {mine.map(({ course, subjects, isTutor }) => (
         <li key={course.id} className="grid gap-4 px-5 py-5 sm:grid-cols-[minmax(0,14rem)_1fr]">
           <div>

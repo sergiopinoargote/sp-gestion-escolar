@@ -98,7 +98,7 @@ function ConductForm({ sheet, courseId, onSaved }: { sheet: ConductSheet; course
           <Notice tone={message.tone}>{message.text}</Notice>
         </div>
       )}
-      <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-line">
+      <div className="overflow-x-auto rounded-[24px] bg-surface ring-1 ring-line">
         <table className="w-full min-w-[36rem] text-sm">
           <thead className="border-b border-line text-left text-muted">
             <tr>

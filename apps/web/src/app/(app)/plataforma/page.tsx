@@ -78,7 +78,7 @@ export default function PlatformPage() {
       {list.error && <ErrorNote error={list.error} onRetry={list.reload} />}
       {list.data && list.data.length === 0 && <Empty title={t('plat.empty')} />}
       {list.data && list.data.length > 0 && (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg bg-white ring-1 ring-line">
+        <ul className="divide-y divide-line overflow-hidden rounded-[24px] bg-surface ring-1 ring-line">
           {list.data.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
               <div className="min-w-0">

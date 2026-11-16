@@ -189,7 +189,7 @@ function StudentsEditor({ course, onEnrolled }: { course: Course; onEnrolled: ()
         {roster.data && roster.data.length === 0 ? (
           <p className="text-sm text-muted">{t('common.noStudents')}</p>
         ) : (
-          <ol className="divide-y divide-line rounded-lg bg-white ring-1 ring-line">
+          <ol className="divide-y divide-line rounded-[24px] bg-surface ring-1 ring-line">
             {roster.data?.map((r, i) => (
               <li key={r.studentId} className="flex gap-3 px-4 py-2">
                 <span className="figures w-6 text-right text-sm text-muted">{i + 1}</span>
@@ -213,7 +213,7 @@ function StudentsEditor({ course, onEnrolled }: { course: Course; onEnrolled: ()
           <p className="text-sm text-muted">{t('course.noCandidates')}</p>
         ) : (
           <>
-            <fieldset className="max-h-80 space-y-1 overflow-y-auto rounded-lg bg-white p-3 ring-1 ring-line">
+            <fieldset className="max-h-80 space-y-1 overflow-y-auto rounded-[24px] bg-surface p-3 ring-1 ring-line">
               <legend className="sr-only">{t('course.enrollTitle')}</legend>
               {candidates.map((u) => {
                 const id = u.student!.studentId;

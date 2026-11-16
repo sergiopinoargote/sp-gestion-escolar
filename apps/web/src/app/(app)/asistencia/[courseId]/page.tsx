@@ -145,13 +145,13 @@ function LessonPicker(props: {
                   onClick={() => props.onSelect(s.id)}
                   aria-pressed={props.selected === s.id}
                   className={`flex w-full items-baseline gap-4 rounded-md px-4 py-3 text-left ring-1 transition-colors ${
-                    props.selected === s.id ? 'bg-navy text-white ring-navy' : 'bg-white ring-line hover:ring-navy-soft'
+                    props.selected === s.id ? 'bg-navy text-night ring-navy' : 'bg-surface ring-line hover:ring-navy-soft'
                   }`}
                 >
                   <span className="figures text-2xl font-semibold">{t('att.hourShort', { n: s.hourIndex })}</span>
                   <span>
                     <span className="block font-medium">{s.subject}</span>
-                    <span className={`block text-sm ${props.selected === s.id ? 'text-white/75' : 'text-muted'}`}>
+                    <span className={`block text-sm ${props.selected === s.id ? 'text-night/75' : 'text-muted'}`}>
                       {s.topic ?? t('att.noTopic')} · {t('att.signedBy', { name: s.signedBy ?? '' })}
                     </span>
                   </span>
@@ -162,7 +162,7 @@ function LessonPicker(props: {
         )}
       </div>
       {mySubjects.length > 0 && (
-        <form onSubmit={sign} className="space-y-3 rounded-lg bg-white p-5 ring-1 ring-line">
+        <form onSubmit={sign} className="space-y-3 rounded-[24px] bg-surface p-5 ring-1 ring-line">
           <h2 className="font-serif text-lg font-semibold text-ink">{t('att.signTitle')}</h2>
           <Field label={t('common.subject')}>
             <select value={subjectId} onChange={(e) => setSubjectId(e.target.value)} className={inputClass}>
@@ -256,7 +256,7 @@ function AttendanceSheet(props: {
           <Notice tone={message.tone}>{message.text}</Notice>
         </div>
       )}
-      <ol className="divide-y divide-line overflow-hidden rounded-lg bg-white ring-1 ring-line">
+      <ol className="divide-y divide-line overflow-hidden rounded-[24px] bg-surface ring-1 ring-line">
         {props.sheet.rows.map((row, index) => {
           const current = statuses[row.enrollmentId];
           return (
@@ -280,10 +280,10 @@ function AttendanceSheet(props: {
                         aria-checked={active}
                         title={t(`status.${choice}` as MessageKey)}
                         onClick={() => setStatuses((s) => ({ ...s, [row.enrollmentId]: choice }))}
-                        className="min-w-[2.75rem] rounded-md px-2.5 py-1.5 text-sm font-semibold transition-colors"
+                        className="min-h-11 min-w-12 rounded-xl px-3 py-2 text-sm font-extrabold transition-colors"
                         style={
                           active
-                            ? { background: STATUS_COLOR[choice], color: 'white', boxShadow: `0 0 0 1px ${STATUS_COLOR[choice]}` }
+                            ? { background: STATUS_COLOR[choice], color: 'var(--color-night)', boxShadow: `0 0 0 1px ${STATUS_COLOR[choice]}` }
                             : { color: 'var(--color-muted)', boxShadow: '0 0 0 1px var(--color-line)' }
                         }
                       >

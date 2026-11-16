@@ -92,3 +92,53 @@ export interface Subject {
   area: string | null;
   isActive: boolean;
 }
+
+export type LibraryKind = 'STUDENT_TEXT' | 'TEACHER_GUIDE';
+
+export interface LibraryUnit {
+  number: number;
+  title: string;
+  startPage: number;
+  endPage: number;
+}
+
+export interface LibraryResource {
+  id: string;
+  kind: LibraryKind;
+  title: string;
+  publisher: string | null;
+  edition: string | null;
+  pageCount: number | null;
+  gradeLevel: { id: string; name: string } | null;
+  subject: { id: string; name: string } | null;
+  courseSubject: { id: string; course: string } | null;
+  file: { id: string; fileName: string; sizeBytes: number };
+  units: LibraryUnit[];
+  uploadedBy: { id: string; name: string };
+  createdAt: string;
+  canEdit: boolean;
+}
+
+export type QuestionKind = 'TEXT' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'FILE';
+
+export interface Question {
+  id: string;
+  order: number;
+  kind: QuestionKind;
+  prompt: string;
+  options: string[] | null;
+  points: number;
+  resource: { id: string; title: string } | null;
+  pageFrom: number | null;
+  pageTo: number | null;
+  /** Solo llega al personal, o al estudiante cuando su entrega está calificada. */
+  correct?: number | boolean | null;
+}
+
+export interface Answer {
+  questionId: string;
+  answer: { text?: string; choice?: number; value?: boolean } | null;
+  autoPoints: number | null;
+  teacherPoints: number | null;
+  comment: string | null;
+}

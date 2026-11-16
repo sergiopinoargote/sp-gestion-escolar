@@ -81,3 +81,33 @@ export async function openFile(fileId: string) {
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/**
+ * Sube un libro a la biblioteca informando el progreso (los PDF pesan decenas de MB).
+ * Usa XMLHttpRequest porque fetch no informa el avance de la subida.
+ */
+export async function uploadLibraryFile(
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<{ id: string; fileName: string; sizeBytes: number }> {
+  const attempt = () =>
+    new Promise<{ status: number; body: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/v1/library/files');
+      if (accessToken) xhr.setRequestHeader('authorization', `Bearer ${accessToken}`);
+      xhr.upload.onprogress = (event) => event.lengthComputable && onProgress(event.loaded / event.total);
+      xhr.onload = () => resolve({ status: xhr.status, body: xhr.responseText });
+      xhr.onerror = () => reject(new ApiError(0, 'NETWORK', 'No hay conexión con el servidor.'));
+      const form = new FormData();
+      form.append('file', file);
+      xhr.send(form);
+    });
+
+  let result = await attempt();
+  if (result.status === 401 && accessToken && (await refreshSession())) result = await attempt();
+  const data = result.body ? JSON.parse(result.body) : {};
+  if (result.status >= 400) {
+    throw new ApiError(result.status, data.code ?? 'ERROR', data.message ?? 'No se pudo subir el archivo.', data.details);
+  }
+  return data;
+}

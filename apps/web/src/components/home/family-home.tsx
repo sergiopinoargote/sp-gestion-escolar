@@ -38,7 +38,7 @@ function Overview({ studentId, isSelf }: { studentId: string; isSelf: boolean })
         {tasks.error && <ErrorNote error={tasks.error} onRetry={tasks.reload} />}
         {tasks.data && tasks.data.length === 0 && <p className="text-sm text-muted">{t('home.noPending')}</p>}
         {tasks.data && tasks.data.length > 0 && (
-          <ul className="divide-y divide-line rounded-lg bg-white ring-1 ring-line">
+          <ul className="divide-y divide-line rounded-[24px] bg-surface ring-1 ring-line">
             {tasks.data.slice(0, 5).map((task) => (
               <li key={task.id} className="flex items-baseline justify-between gap-4 px-5 py-3">
                 <span>
@@ -62,7 +62,7 @@ function Overview({ studentId, isSelf }: { studentId: string; isSelf: boolean })
         {report.loading && <Loading />}
         {report.error && <ErrorNote error={report.error} onRetry={report.reload} />}
         {report.data && (
-          <div className="rounded-lg bg-white px-6 py-5 ring-1 ring-line">
+          <div className="rounded-[24px] bg-surface px-6 py-5 ring-1 ring-line">
             <p className="text-sm text-muted">{t('home.overall', { course: report.data.student.course })}</p>
             <p className="figures mt-1 text-6xl leading-none font-semibold text-ink">
               {formatGrade(report.data.overall.average, locale, me.country.grading.scale.decimals)}

@@ -59,14 +59,14 @@ export default function GradebookPage() {
             : undefined
         }
       />
-      <div role="tablist" aria-label={t('common.period')} className="mb-6 flex flex-wrap gap-1 border-b border-line">
+      <div role="tablist" aria-label={t('common.period')} className="mb-6 inline-flex flex-wrap gap-1 rounded-full bg-surface p-1.5 ring-1 ring-line">
         {year.periods.map((p) => (
           <button
             key={p.id}
             role="tab"
             aria-selected={periodId === p.id}
             onClick={() => setPeriodId(p.id)}
-            className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${periodId === p.id ? 'border-navy text-ink' : 'border-transparent text-muted hover:text-ink'}`}
+            className={`min-h-10 rounded-full px-4 py-2 text-sm ${periodId === p.id ? 'bg-ink font-extrabold text-night' : 'font-semibold text-muted hover:text-ink'}`}
           >
             {p.name}
             {p.isClosed && <span className="ml-1.5 text-xs text-muted">{t('gb.closedSuffix')}</span>}
@@ -141,6 +141,16 @@ function Ledger(props: {
 
   const pending = Object.keys(draft).length;
 
+  // Mapa de calor: cada nota se colorea según su banda en la escala del país.
+  const heat = (text: string, maxScore: number) => {
+    const score = Number(text.trim().replace(',', '.'));
+    if (text.trim() === '' || Number.isNaN(score)) return 'bg-white/5 text-ink';
+    const value = (score / maxScore) * book.scale.max;
+    if (value >= book.scale.max * 0.9) return 'bg-sky text-night';
+    if (value >= book.scale.passing) return 'bg-deep text-ink';
+    return 'bg-absent text-night';
+  };
+
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -184,23 +194,24 @@ function Ledger(props: {
       {book.rows.length === 0 ? (
         <Empty title={t('common.noStudents')} />
       ) : (
-        <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-line">
-          <table className="w-full border-collapse text-sm">
+        <div className="overflow-x-auto rounded-[28px] bg-surface p-2 ring-1 ring-line">
+          <table className="w-full border-separate border-spacing-1.5 text-sm">
             <caption className="sr-only">{t('gb.caption', { period: book.period.name })}</caption>
             <thead>
-              <tr className="border-b border-line align-bottom">
-                <th scope="col" className="sticky left-0 z-10 bg-white px-4 py-3 text-left font-medium text-muted">
+              <tr className="align-bottom">
+                <th scope="col" className="sticky left-0 z-10 bg-surface px-4 py-3 text-left font-semibold text-muted">
                   {t('common.student')}
                 </th>
                 {book.columns.map((c) => (
-                  <th key={c.id} scope="col" className="min-w-[6.5rem] px-2 py-3 text-center font-medium">
-                    <span className="block text-ink">{c.title}</span>
+                  <th key={c.id} scope="col" className="min-w-[7rem] px-2 py-3 text-center font-bold">
+                    <span className="block text-[11px] font-extrabold tracking-wide text-sky">{c.category}</span>
+                    <span className="mt-1 block text-ink">{c.title}</span>
                     <span className="block text-xs font-normal text-muted">
-                      {c.category} · {t('gb.outOf', { n: c.maxScore })}
+                      {t('gb.outOf', { n: c.maxScore })}
                     </span>
                   </th>
                 ))}
-                <th scope="col" className="min-w-[7rem] bg-board/60 px-4 py-3 text-right font-semibold text-ink">
+                <th scope="col" className="min-w-[16rem] px-4 py-3 text-left font-bold text-ink">
                   {t('gb.average')}
                 </th>
               </tr>
@@ -210,8 +221,8 @@ function Ledger(props: {
                 const average = row.result.overrideScore ?? row.result.average;
                 const failing = average !== null && average < book.scale.passing;
                 return (
-                  <tr key={row.enrollmentId} className="border-b border-line last:border-0">
-                    <th scope="row" className="sticky left-0 z-10 bg-white px-4 py-2 text-left font-medium whitespace-nowrap text-ink">
+                  <tr key={row.enrollmentId}>
+                    <th scope="row" className="sticky left-0 z-10 bg-surface px-4 py-2 text-left text-[15px] font-extrabold whitespace-nowrap text-ink">
                       {row.student}
                     </th>
                     {book.columns.map((c) => {
@@ -225,25 +236,43 @@ function Ledger(props: {
                       }
                       const key = cellKey(c.id, row.enrollmentId);
                       return (
-                        <td key={c.id} className="px-2 py-1.5 text-center">
+                        <td key={c.id} className="p-0 text-center">
                           <input
                             inputMode="decimal"
                             aria-label={`${c.title}, ${row.student}`}
                             readOnly={readOnly}
                             value={shown(c.id, row.enrollmentId, value)}
                             onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
-                            className={`figures w-16 rounded-md border px-2 py-1 text-center text-base ${
-                              key in draft ? 'border-gold-muted bg-gold/15' : 'border-transparent hover:border-line'
-                            } read-only:hover:border-transparent focus:border-navy-soft focus:outline-none`}
+                            className={`figures h-14 w-full min-w-24 rounded-2xl border-[3px] px-2 text-center text-2xl font-bold focus:outline-none ${heat(
+                              shown(c.id, row.enrollmentId, value),
+                              c.maxScore,
+                            )} ${key in draft ? 'border-gold' : 'border-transparent focus:border-sky'}`}
                           />
                         </td>
                       );
                     })}
-                    <td className="bg-board/60 px-4 py-2 text-right whitespace-nowrap">
-                      <span className={`figures text-xl font-semibold ${failing ? 'text-absent' : 'text-ink'}`}>
-                        {formatGrade(average, locale, book.scale.decimals)}
-                      </span>
-                      {row.result.qualitativeCode && <span className="ml-2 text-xs text-muted">{row.result.qualitativeCode}</span>}
+                    <td className="px-4 py-2 whitespace-nowrap">
+                      <div className="flex items-center gap-3">
+                        <span className={`figures min-w-[4.5rem] text-3xl font-black ${failing ? 'text-absent' : 'text-ink'}`}>
+                          {formatGrade(average, locale, book.scale.decimals)}
+                        </span>
+                        <span
+                          role="img"
+                          aria-label={`${formatGrade(average, locale, book.scale.decimals)} / ${book.scale.max}`}
+                          className="relative h-2.5 min-w-24 flex-1 rounded-full bg-white/10"
+                        >
+                          <span
+                            className={`absolute inset-y-0 left-0 rounded-full ${failing ? 'bg-absent' : average !== null && average >= book.scale.max * 0.9 ? 'bg-sky' : 'bg-gold'}`}
+                            style={{ width: `${average === null ? 0 : (average / book.scale.max) * 100}%` }}
+                          />
+                          <span
+                            aria-hidden
+                            className="absolute -top-1.5 h-5.5 w-0.5 bg-ink/60"
+                            style={{ left: `${(book.scale.passing / book.scale.max) * 100}%` }}
+                          />
+                        </span>
+                        {row.result.qualitativeCode && <span className="min-w-12 text-xs font-extrabold text-muted">{row.result.qualitativeCode}</span>}
+                      </div>
                       {row.result.isPartial && <span className="block text-xs text-muted">{t('gb.partial')}</span>}
                       {row.result.overrideScore !== null && <span className="block text-xs text-muted">{t('gb.proposed')}</span>}
                     </td>
@@ -253,11 +282,31 @@ function Ledger(props: {
             </tbody>
           </table>
           {book.columns.length === 0 && (
-            <p className="border-t border-line px-4 py-6 text-center text-sm text-muted">
+            <p className="px-4 py-6 text-center text-sm text-muted">
               {t('gb.empty')}
             </p>
           )}
         </div>
+      )}
+      {book.rows.length > 0 && (
+        <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-4 rounded-md bg-sky" />
+            {t('gb.legendHigh', { n: formatGrade(book.scale.max * 0.9, locale, 0) })}
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-4 rounded-md bg-deep" />
+            {t('gb.legendMid', { from: formatGrade(book.scale.passing, locale, 0), to: formatGrade(book.scale.max * 0.9, locale, 0) })}
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="size-4 rounded-md bg-absent" />
+            {t('gb.legendLow', { n: formatGrade(book.scale.passing, locale, 0) })}
+          </li>
+          <li className="flex items-center gap-2">
+            <span aria-hidden className="h-4 w-0.5 bg-ink/60" />
+            {t('gb.legendPass', { n: formatGrade(book.scale.passing, locale, 0) })}
+          </li>
+        </ul>
       )}
     </>
   );
@@ -298,7 +347,7 @@ function NewColumn(props: {
   }
 
   return (
-    <form onSubmit={submit} className="mb-5 grid gap-3 rounded-lg bg-white p-5 ring-1 ring-line sm:grid-cols-[1.6fr_1fr_0.6fr_1fr_auto] sm:items-end">
+    <form onSubmit={submit} className="mb-5 grid gap-3 rounded-[24px] bg-surface p-5 ring-1 ring-line sm:grid-cols-[1.6fr_1fr_0.6fr_1fr_auto] sm:items-end">
       <Field label={t('gb.newTitle')}>
         <input value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={150} placeholder={t('gb.newPlaceholder')} className={inputClass} />
       </Field>

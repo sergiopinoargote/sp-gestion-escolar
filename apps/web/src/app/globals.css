@@ -1,32 +1,41 @@
 @import 'tailwindcss';
 
+/*
+ * Estilo «audaz» (aprobado en Claude Design): fondo azul casi negro, dorado
+ * de marca para lo principal y azul frío para los datos. Los nombres de los
+ * tokens se conservan para que todas las pantallas cambien a la vez:
+ * ink = texto principal, board = fondo de página, surface = tarjetas,
+ * navy = color de acción (dorado).
+ */
 @theme {
-  /* Marca SP (tomada del logo) */
-  --color-ink: #0e1b30;
-  --color-navy: #162640;
-  --color-navy-soft: #24375a;
+  --color-night: #070f1e;
+  --color-surface: #0f1c33;
+  --color-surface-2: #16284a;
+  --color-ink: #f4f1e8;
+  --color-text: #e3e7ef;
+  --color-muted: #a9b4c8;
+  --color-board: #070f1e;
+  --color-line: #22324f;
+
+  --color-navy: #edca6b;
+  --color-navy-soft: #8fb8ff;
   --color-gold: #edca6b;
   --color-gold-muted: #c1a968;
+  --color-sky: #8fb8ff;
+  --color-deep: #2c4a7c;
 
-  /* Superficies y texto */
-  --color-board: #eef1f5;
-  --color-line: #d9dee6;
-  --color-text: #1b2433;
-  --color-muted: #5b6577;
+  --color-present: #5fd39a;
+  --color-absent: #ff7a6b;
+  --color-late: #f0b35a;
+  --color-early: #b9a6ff;
+  --color-justified: #8fb8ff;
 
-  /* Estados de asistencia y notas */
-  --color-present: #2f7d5b;
-  --color-absent: #b4443c;
-  --color-late: #9a5f0c;
-  --color-early: #6b5aa6;
-  --color-justified: #3b6ea8;
-
-  --font-serif: var(--font-source-serif), Georgia, 'Times New Roman', serif;
-  --font-sans: var(--font-public-sans), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-manrope), system-ui, -apple-system, sans-serif;
 }
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {
@@ -36,15 +45,30 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Cifras de notas: alineadas en columna, como en una libreta. */
+/* Cifras de notas: grandes, en serif y alineadas en columna. */
 .figures {
   font-family: var(--font-serif);
   font-variant-numeric: tabular-nums lining-nums;
+  letter-spacing: -0.01em;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-gold-muted);
+  outline: 2px solid var(--color-sky);
   outline-offset: 2px;
+}
+
+::selection {
+  background: rgb(237 202 107 / 0.35);
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+  body {
+    background: #ffffff;
+    color: #0e1b30;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

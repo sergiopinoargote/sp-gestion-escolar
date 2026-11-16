@@ -11,6 +11,7 @@ export interface StudentAssignment {
   state: 'pending' | 'submitted' | 'graded';
   overdue: boolean;
   attachments: { id: string; title: string; url: string | null; file: { id: string; fileName: string } | null }[];
+  questions: import('@/lib/types').Question[];
   submission: { id: string; status: string; submittedAt: string | null; isLate: boolean; feedback: string | null; score: number | null } | null;
 }
 

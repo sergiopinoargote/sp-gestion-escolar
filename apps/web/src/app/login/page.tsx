@@ -1,11 +1,15 @@
 'use client';
 
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Button, Field, inputClass } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
+
+const field =
+  'h-14 w-full rounded-2xl border-2 border-[#d5d0c2] bg-white px-4 text-base text-night focus:border-night focus:outline-none';
 
 export default function LoginPage() {
   const { status, signIn } = useSession();
@@ -33,64 +37,99 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <section className="relative hidden overflow-hidden bg-ink px-14 py-14 text-white lg:flex lg:flex-col lg:justify-between">
-        <Image src="/logo.png" alt="SP Gestión Escolar" width={96} height={96} className="rounded-2xl" priority />
-        <div className="max-w-md">
-          <p className="font-serif text-[2.6rem] leading-[1.12] font-semibold text-gold">
-            {t('login.headline')}
-          </p>
-          <p className="mt-5 text-[1.05rem] leading-relaxed text-white/70">
-            {t('login.body')}
-          </p>
-        </div>
-        <p className="text-sm text-white/45">SP Gestión Escolar</p>
-        <span aria-hidden className="pointer-events-none absolute -right-24 bottom-24 font-serif text-[22rem] leading-none font-bold text-white/[0.035]">
-          SP
-        </span>
-      </section>
+    <main className="relative min-h-screen overflow-hidden bg-night px-6 py-10 sm:px-12 lg:px-16">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -bottom-40 -left-10 font-serif text-[22rem] leading-[0.8] font-black tracking-[-0.06em] text-transparent select-none sm:text-[38rem]"
+        style={{ WebkitTextStroke: '2px rgb(237 202 107 / 0.16)' }}
+      >
+        SP
+      </span>
 
-      <section className="flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Image src="/logo.png" alt="" width={52} height={52} className="rounded-xl" priority />
-            <span className="font-serif text-xl font-semibold text-ink">SP Gestión Escolar</span>
+      <div className="relative mx-auto grid min-h-[calc(100vh-5rem)] max-w-7xl gap-12 lg:grid-cols-12 lg:items-center">
+        <section className="flex flex-col justify-between gap-12 lg:col-span-7 lg:self-stretch lg:py-4">
+          <div className="flex items-center gap-3">
+            <Image src="/logo.png" alt="SP Gestión Escolar" width={56} height={56} className="rounded-2xl" priority />
+            <span className="text-[15px] font-bold tracking-wide text-ink">SP Gestión Escolar</span>
           </div>
-          <h1 className="font-serif text-3xl font-semibold text-ink">{t('login.title')}</h1>
-          <p className="mt-2 text-sm text-muted">{t('login.subtitle')}</p>
+          <div className="space-y-7">
+            <h1 className="font-serif text-5xl leading-[0.95] font-bold tracking-[-0.03em] text-ink sm:text-7xl xl:text-8xl">
+              {t('login.headline')}
+            </h1>
+            <p className="max-w-xl text-lg leading-relaxed text-muted">{t('login.body')}</p>
+          </div>
+          <div aria-hidden className="hidden flex-wrap gap-3 sm:flex">
+            <span className="flex items-center gap-4 rounded-2xl bg-gold px-5 py-3 text-night shadow-2xl shadow-black/40 -rotate-2">
+              <span className="font-serif text-4xl leading-none font-black">8,59</span>
+              <span className="text-xs leading-snug font-bold">
+                {t('report.overall')}
+                <br />
+                <span className="opacity-75">8.º EGB A</span>
+              </span>
+            </span>
+            <span className="flex gap-1.5 rounded-2xl bg-surface p-3 ring-1 ring-line rotate-2">
+              {(['P', 'P', 'A', 'P', 'P'] as const).map((s, i) => (
+                <span
+                  key={i}
+                  className={`grid size-9 place-items-center rounded-xl text-sm font-extrabold text-night ${s === 'A' ? 'bg-absent' : 'bg-present'}`}
+                >
+                  {s}
+                </span>
+              ))}
+            </span>
+          </div>
+        </section>
 
-          <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-            <Field label={t('common.email')}>
-              <input
-                type="email"
-                autoComplete="username"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className={inputClass}
-              />
-            </Field>
-            <Field label={t('common.password')}>
+        <section className="lg:col-span-5">
+          <form
+            onSubmit={submit}
+            noValidate
+            className="mx-auto w-full max-w-md space-y-5 rounded-[28px] bg-ink p-8 text-night shadow-2xl shadow-black/50 sm:p-10"
+          >
+            <div className="space-y-2">
+              <h2 className="font-serif text-4xl font-bold tracking-tight">{t('login.title')}</h2>
+              <p className="text-sm text-[#4a5567]">{t('login.subtitle')}</p>
+            </div>
+            <label className="block space-y-2">
+              <span className="text-sm font-bold">{t('common.email')}</span>
+              <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm font-bold">{t('common.password')}</span>
               <input
                 type="password"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
+                className={field}
               />
-            </Field>
+            </label>
             {error && (
-              <p role="alert" className="text-sm text-absent">
+              <p role="alert" className="rounded-xl bg-[#b4443c]/10 px-4 py-2.5 text-sm font-semibold text-[#9b2f27]">
                 {error}
               </p>
             )}
-            <Button type="submit" busy={busy} disabled={!email || !password} className="w-full py-2.5">
+            <Button
+              type="submit"
+              busy={busy}
+              disabled={!email || !password}
+              className="h-14 w-full !rounded-2xl !bg-night text-base !text-ink hover:!bg-[#16284a]"
+            >
               {busy ? t('login.submitting') : t('login.submit')}
             </Button>
+            <p className="text-xs leading-relaxed text-[#4a5567]">{t('login.legal')}</p>
           </form>
-        </div>
-      </section>
+          <nav aria-label={t('legal.terms')} className="mx-auto mt-5 flex max-w-md flex-wrap justify-center gap-x-6 gap-y-2 text-sm font-semibold">
+            <Link href="/privacidad" className="text-muted underline-offset-4 hover:text-ink hover:underline">
+              {t('legal.privacy')}
+            </Link>
+            <Link href="/terminos" className="text-muted underline-offset-4 hover:text-ink hover:underline">
+              {t('legal.terms')}
+            </Link>
+          </nav>
+        </section>
+      </div>
     </main>
   );
 }

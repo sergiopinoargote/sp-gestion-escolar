@@ -29,6 +29,7 @@ const NAV: NavItem[] = [
   { href: '/periodos', label: 'nav.periods', roles: SCHOOL_STAFF },
   { href: '/justificativos', label: 'nav.justifications', roles: ['DIRECTOR', 'TEACHER', 'SUPER_ADMIN'] },
   { href: '/tareas', label: 'nav.tasks', roles: ['STUDENT', 'GUARDIAN'] },
+  { href: '/biblioteca', label: 'nav.library', roles: ['DIRECTOR', 'TEACHER', 'STUDENT', 'GUARDIAN', 'SUPER_ADMIN'] },
   { href: '/boletin', label: 'nav.report', roles: ['STUDENT', 'GUARDIAN'] },
 ];
 
@@ -59,21 +60,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push('/plataforma');
   }
 
-  const nav = (
-    <nav aria-label={t('nav.main')} className="flex flex-col gap-0.5">
+  const initials = `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
+  const nav = (vertical: boolean) => (
+    <nav
+      aria-label={t('nav.main')}
+      className={
+        vertical
+          ? 'flex flex-col gap-1'
+          : 'flex items-center gap-1 rounded-full bg-surface p-1.5 ring-1 ring-line'
+      }
+    >
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = isActive(item.href);
         return (
           <Link
             key={item.href}
             href={item.href}
             onClick={() => setOpen(false)}
             aria-current={active ? 'page' : undefined}
-            className={`relative rounded-md px-3 py-2 text-[0.95rem] transition-colors ${
-              active ? 'bg-navy-soft text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'
+            className={`rounded-full px-4 py-2 text-sm whitespace-nowrap transition-colors ${
+              active ? 'bg-gold font-extrabold text-night' : 'font-semibold text-muted hover:text-ink'
             }`}
           >
-            {active && <span aria-hidden className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-gold" />}
             {t(item.label)}
           </Link>
         );
@@ -81,68 +91,68 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     </nav>
   );
 
-  const footer = (
-    <div className="border-t border-white/10 pt-4 text-sm">
-      <p className="font-medium text-white">
-        {user.firstName} {user.lastName}
-      </p>
-      <p className="text-white/55">{roleNames}</p>
-      <button onClick={() => void signOut()} className="mt-3 text-white/70 underline-offset-2 hover:text-white hover:underline">
+  const userBlock = (vertical: boolean) => (
+    <div className="flex items-center gap-3">
+      <span aria-hidden title={`${user.firstName} ${user.lastName}`} className="grid size-10 shrink-0 place-items-center rounded-full bg-sky text-sm font-extrabold text-night">
+        {initials}
+      </span>
+      <span className={`${vertical ? 'flex' : 'hidden 2xl:flex'} max-w-[11rem] flex-col text-sm leading-tight`}>
+        <span className="truncate font-bold text-ink">
+          {user.firstName} {user.lastName}
+        </span>
+        <span className="truncate text-muted">{roleNames}</span>
+      </span>
+      <button
+        onClick={() => void signOut()}
+        className="ml-1 rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap text-muted ring-1 ring-white/15 hover:text-ink hover:ring-sky"
+      >
         {t('nav.signOut')}
       </button>
     </div>
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[15.5rem_1fr] print:block">
-      <aside className="hidden flex-col gap-8 bg-ink px-4 py-6 print:!hidden lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <Link href={atPlatformHome ? '/plataforma' : '/inicio'} className="flex items-center gap-3 px-1">
-          <Image src="/logo.png" alt="" width={44} height={44} className="rounded-lg" priority />
-          <span className="leading-tight">
-            <span className="block font-serif text-lg font-semibold text-gold">SP Gestión Escolar</span>
-            <span className="block text-xs text-white/55">{user.institution.name}</span>
+    <div className="min-h-screen">
+      {platform.managing && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-gold px-4 py-2.5 text-sm font-semibold text-night print:hidden sm:px-10">
+          <span>{t('shell.managing', { name: user.institution.name })}</span>
+          <button
+            onClick={() => void backToPlatform()}
+            disabled={leaving}
+            className="rounded-full bg-night px-4 py-1.5 font-bold text-ink disabled:opacity-60"
+          >
+            {t('shell.back')}
+          </button>
+        </div>
+      )}
+
+      <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-5 print:hidden sm:px-10 xl:flex-nowrap">
+        <Link href={atPlatformHome ? '/plataforma' : '/inicio'} className="flex shrink-0 items-center gap-3">
+          <Image src="/logo.png" alt="" width={44} height={44} className="rounded-xl" priority />
+          <span className="flex flex-col leading-tight">
+            <span className="font-serif text-lg font-bold whitespace-nowrap text-ink">SP Gestión Escolar</span>
+            <span className="max-w-[14rem] truncate text-xs font-semibold text-muted">{user.institution.name}</span>
           </span>
         </Link>
-        <div className="flex-1">{nav}</div>
-        {footer}
-      </aside>
-
-      <header className="sticky top-0 z-20 flex items-center justify-between bg-ink px-4 py-3 print:hidden lg:hidden">
-        <Link href={atPlatformHome ? '/plataforma' : '/inicio'} className="flex items-center gap-2.5">
-          <Image src="/logo.png" alt="" width={34} height={34} className="rounded-md" priority />
-          <span className="font-serif font-semibold text-gold">SP Gestión Escolar</span>
-        </Link>
+        <div className="hidden xl:block">{nav(false)}</div>
+        <div className="hidden shrink-0 xl:block">{userBlock(false)}</div>
         <button
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-controls="mobile-nav"
-          className="rounded-md px-3 py-1.5 text-sm text-white ring-1 ring-white/25"
+          className="rounded-full px-4 py-2 text-sm font-bold text-ink ring-1 ring-white/20 xl:hidden"
         >
           {open ? t('common.close') : t('nav.menu')}
         </button>
-      </header>
-      {open && (
-        <div id="mobile-nav" className="sticky top-[58px] z-10 space-y-4 bg-ink px-4 pb-5 print:hidden lg:hidden">
-          {nav}
-          {footer}
-        </div>
-      )}
-
-      <div>
-        {platform.managing && (
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-gold/25 px-4 py-2.5 text-sm text-ink print:hidden sm:px-8">
-            <span>{t('shell.managing', { name: user.institution.name })}</span>
-            <button
-              onClick={() => void backToPlatform()}
-              disabled={leaving}
-              className="font-semibold underline underline-offset-2 disabled:opacity-60"
-            >
-              {t('shell.back')}
-            </button>
+        {open && (
+          <div id="mobile-nav" className="w-full space-y-5 rounded-[24px] bg-surface p-4 ring-1 ring-line xl:hidden">
+            {nav(true)}
+            {userBlock(true)}
           </div>
         )}
-        <main className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-8 lg:py-10 print:max-w-none print:p-0">{children}</main>
-      </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-16 sm:px-10 print:max-w-none print:p-0">{children}</main>
     </div>
   );
 }

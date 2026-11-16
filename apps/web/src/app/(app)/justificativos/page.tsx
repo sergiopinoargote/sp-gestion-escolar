@@ -78,7 +78,7 @@ function JustificationItem({ item, locale, onReviewed }: { item: Justification; 
   }
 
   return (
-    <li className="rounded-lg bg-white px-5 py-4 ring-1 ring-line">
+    <li className="rounded-[24px] bg-surface px-5 py-4 ring-1 ring-line">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium text-ink">
           {item.student.name} <span className="font-normal text-muted">· {item.course}</span>

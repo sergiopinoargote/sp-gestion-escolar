@@ -45,7 +45,7 @@ export default function CoursesPage() {
         <Empty title={year ? t('courses.empty') : t('common.noYear')}>{year ? t('courses.emptyHint') : t('common.noYearHint')}</Empty>
       )}
       {courses.data && courses.data.length > 0 && (
-        <div className="overflow-x-auto rounded-lg bg-white ring-1 ring-line">
+        <div className="overflow-x-auto rounded-[24px] bg-surface ring-1 ring-line">
           <table className="w-full min-w-[44rem] text-left text-sm">
             <caption className="sr-only">{t('courses.caption')}</caption>
             <thead className="border-b border-line text-muted">

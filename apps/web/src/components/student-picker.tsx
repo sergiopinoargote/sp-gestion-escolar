@@ -22,7 +22,7 @@ export function useStudentPicker() {
             aria-selected={s.studentId === studentId}
             onClick={() => setStudentId(s.studentId)}
             className={`rounded-full px-4 py-1.5 text-sm ring-1 transition-colors ${
-              s.studentId === studentId ? 'bg-navy text-white ring-navy' : 'bg-white text-ink ring-line hover:ring-navy-soft'
+              s.studentId === studentId ? 'bg-navy text-night ring-navy' : 'bg-surface text-ink ring-line hover:ring-navy-soft'
             }`}
           >
             {s.firstName} {s.lastName}

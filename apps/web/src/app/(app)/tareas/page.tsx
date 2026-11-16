@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import type { StudentAssignment } from '@/components/family/types';
+import { QuestionAnswer } from '@/components/tasks/question-answer';
 import { useStudentPicker } from '@/components/student-picker';
 import { Button, Empty, ErrorNote, inputClass, Loading, PageHeader, Tabs } from '@/components/ui';
 import { api, openFile, uploadFile } from '@/lib/api';
@@ -80,7 +81,7 @@ function TaskItem({ task, canSubmit, onChanged }: { task: StudentAssignment; can
   }
 
   return (
-    <li className="rounded-lg bg-white ring-1 ring-line">
+    <li className="rounded-[24px] bg-surface ring-1 ring-line">
       <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex w-full flex-wrap items-baseline justify-between gap-3 px-5 py-4 text-left">
         <span>
           <span className="block font-medium text-ink">{task.title}</span>
@@ -132,7 +133,11 @@ function TaskItem({ task, canSubmit, onChanged }: { task: StudentAssignment; can
               {task.submission.isLate ? t('ft.waitingLate', { date: when(task.submission.submittedAt) }) : t('ft.waiting', { date: when(task.submission.submittedAt) })}
             </p>
           )}
-          {canSubmit && task.state === 'pending' && !closedForLate && (
+          {task.questions.length > 0 && canSubmit && !(task.state === 'pending' && closedForLate) && (
+            <QuestionAnswer taskId={task.id} canSubmit={task.state === 'pending'} onChanged={onChanged} />
+          )}
+          {task.questions.length > 0 && !canSubmit && <p className="text-sm font-bold text-sky">{t('q.count', { n: task.questions.length })}</p>}
+          {task.questions.length === 0 && canSubmit && task.state === 'pending' && !closedForLate && (
             <form onSubmit={submit} className="space-y-3">
               <div>
                 <label className="mb-1 block text-sm font-medium text-ink" htmlFor={`answer-${task.id}`}>

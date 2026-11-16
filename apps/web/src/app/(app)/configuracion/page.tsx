@@ -133,7 +133,7 @@ function GradesSection() {
       {grades.data && grades.data.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {grades.data.map((g) => (
-            <li key={g.id} className="rounded-full bg-white px-3 py-1 text-sm ring-1 ring-line">
+            <li key={g.id} className="rounded-full bg-surface px-3 py-1 text-sm ring-1 ring-line">
               {g.name}
             </li>
           ))}
@@ -184,7 +184,7 @@ function SubjectsSection() {
       </form>
       {subjects.data && subjects.data.length === 0 && <p className="text-sm text-muted">{t('setup.noSubjects')}</p>}
       {subjects.data && subjects.data.length > 0 && (
-        <ul className="divide-y divide-line rounded-lg bg-white ring-1 ring-line">
+        <ul className="divide-y divide-line rounded-[24px] bg-surface ring-1 ring-line">
           {subjects.data.map((s) => (
             <li key={s.id} className="flex items-baseline gap-4 px-5 py-2.5">
               <span className="w-24 shrink-0 font-mono text-xs text-muted">{s.code}</span>

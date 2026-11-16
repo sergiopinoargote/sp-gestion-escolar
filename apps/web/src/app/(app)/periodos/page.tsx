@@ -64,7 +64,7 @@ export default function PeriodsPage() {
           {year.periods.map((period) => {
             const isNext = period.id === nextToClose?.id;
             return (
-              <li key={period.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white px-5 py-4 ring-1 ring-line">
+              <li key={period.id} className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-surface px-5 py-4 ring-1 ring-line">
                 <div>
                   <p className="font-serif text-lg font-semibold text-ink">{period.name}</p>
                   <p className="text-sm text-muted">

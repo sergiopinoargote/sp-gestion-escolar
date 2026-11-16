@@ -7,7 +7,9 @@ import { api, openFile, uploadFile } from '@/lib/api';
 import { formatDate, formatGrade, todayIn, zonedIso } from '@/lib/format';
 import { type MessageKey, useI18n } from '@/lib/i18n';
 import { useMe } from '@/lib/session';
-import type { Course } from '@/lib/types';
+import { draftsReady, draftsTotal, QuestionEditor, type QuestionDraft, toPayload } from '@/components/tasks/question-editor';
+import { QuestionGrading } from '@/components/tasks/question-grading';
+import type { Answer, Course, Question } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
 import { useCurrentYear } from '@/lib/use-current-year';
 
@@ -24,6 +26,7 @@ interface TeacherAssignment {
   allowLate: boolean;
   publishedAt: string | null;
   attachments: { id: string; title: string; url: string | null; file: { id: string; fileName: string } | null }[];
+  questions: Question[];
   submitted: number;
   graded: number;
 }
@@ -39,7 +42,8 @@ interface SubmissionRow {
     isLate: boolean;
     feedback: string | null;
     score: number | null;
-    files: { id: string; fileName: string }[];
+    files: { id: string; fileName: string; questionId: string | null }[];
+    answers: Answer[];
   } | null;
 }
 
@@ -108,6 +112,7 @@ function NewTask({ courseSubjectId, onCreated }: { courseSubjectId: string; onCr
     linkUrl: '',
   });
   const [file, setFile] = useState<File | null>(null);
+  const [questions, setQuestions] = useState<QuestionDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const openPeriods = year?.periods.filter((p) => !p.isClosed) ?? [];
@@ -134,7 +139,9 @@ function NewTask({ courseSubjectId, onCreated }: { courseSubjectId: string; onCr
         type: form.type,
         dueAt: zonedIso(form.dueAt, timezone),
         allowLate: form.allowLate,
-        ...(form.graded ? { categoryId, maxScore: Number(form.maxScore.replace(',', '.')) } : {}),
+        // Con preguntas, el puntaje máximo es la suma de sus puntos (lo calcula la API).
+        ...(form.graded ? { categoryId, ...(questions.length === 0 ? { maxScore: Number(form.maxScore.replace(',', '.')) } : {}) } : {}),
+        questions: questions.length > 0 ? toPayload(questions) : undefined,
         attachments: attachments.length > 0 ? attachments : undefined,
       });
       onCreated();
@@ -205,11 +212,16 @@ function NewTask({ courseSubjectId, onCreated }: { courseSubjectId: string; onCr
               </select>
             </Field>
             <Field label={t('tt.maxScore')}>
-              <input inputMode="decimal" required value={form.maxScore} onChange={set('maxScore')} className={inputClass} />
+              {questions.length > 0 ? (
+                <p className={`${inputClass} figures flex items-center font-bold text-gold`}>{draftsTotal(questions)}</p>
+              ) : (
+                <input inputMode="decimal" required value={form.maxScore} onChange={set('maxScore')} className={inputClass} />
+              )}
             </Field>
           </>
         )}
       </fieldset>
+      <QuestionEditor value={questions} onChange={setQuestions} />
       <Field label={t('tt.link')}>
         <input type="url" value={form.linkUrl} onChange={set('linkUrl')} placeholder="https://" className={inputClass} />
       </Field>
@@ -228,7 +240,7 @@ function NewTask({ courseSubjectId, onCreated }: { courseSubjectId: string; onCr
       </div>
       {error && <p role="alert" className="text-sm text-absent sm:col-span-2">{error}</p>}
       <div className="sm:col-span-2">
-        <Button type="submit" busy={busy} disabled={!periodId}>
+        <Button type="submit" busy={busy} disabled={!periodId || !draftsReady(questions)}>
           {busy ? t('common.saving') : t('tt.createDraft')}
         </Button>
       </div>
@@ -258,7 +270,7 @@ function TaskCard({ task, onChanged }: { task: TeacherAssignment; onChanged: () 
   }
 
   return (
-    <li className="rounded-lg bg-white ring-1 ring-line">
+    <li className="rounded-[24px] bg-surface ring-1 ring-line">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
         <div className="min-w-0">
           <p className="font-medium text-ink">
@@ -274,6 +286,7 @@ function TaskCard({ task, onChanged }: { task: TeacherAssignment; onChanged: () 
           <p className="text-sm text-muted">
             {t('ft.dueOn', { date: formatDate(task.dueAt, locale, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: timezone }) })}
           </p>
+          {task.questions.length > 0 && <p className="text-sm font-bold text-sky">{t('q.count', { n: task.questions.length })}</p>}
           {task.publishedAt && <p className="mt-1 text-sm">{t('tt.counts', { submitted: task.submitted, graded: task.graded })}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -381,10 +394,10 @@ function SubmissionItem({ row, task, onChanged }: { row: SubmissionRow; task: Te
       {sub && (
         <div className="mt-2 space-y-3">
           {sub.textAnswer && <p className="max-w-prose whitespace-pre-line rounded-md bg-board/60 px-4 py-2 text-sm">{sub.textAnswer}</p>}
-          {sub.files.length > 0 && (
+          {sub.files.some((f) => f.questionId === null) && (
             <p className="text-sm">
               {t('tt.files')}:{' '}
-              {sub.files.map((f, i) => (
+              {sub.files.filter((f) => f.questionId === null).map((f, i) => (
                 <span key={f.id}>
                   {i > 0 && ', '}
                   <button onClick={() => void openFile(f.id)} className="font-semibold text-navy underline underline-offset-2">
@@ -394,7 +407,17 @@ function SubmissionItem({ row, task, onChanged }: { row: SubmissionRow; task: Te
               ))}
             </p>
           )}
-          {(sub.status === 'SUBMITTED' || sub.status === 'GRADED') && (
+          {task.questions.length > 0 && task.gradable && (sub.status === 'SUBMITTED' || sub.status === 'GRADED') && (
+            <QuestionGrading
+              submissionId={sub.id}
+              questions={task.questions}
+              answers={sub.answers}
+              files={sub.files}
+              initialFeedback={sub.feedback ?? ''}
+              onGraded={onChanged}
+            />
+          )}
+          {task.questions.length === 0 && (sub.status === 'SUBMITTED' || sub.status === 'GRADED') && (
             <div className="flex flex-wrap items-end gap-2">
               {task.gradable && (
                 <label className="text-sm">
