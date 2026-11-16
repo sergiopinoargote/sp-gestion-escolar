@@ -37,7 +37,7 @@ export class StudentAssignmentsService {
         const submission = submissions[0];
         const state = submission?.status === 'GRADED' ? 'graded' : submission?.status === 'SUBMITTED' ? 'submitted' : 'pending';
         return {
-          ...serializeAssignment(assignment),
+          ...serializeAssignment(assignment, submission?.status === 'GRADED'),
           state,
           overdue: state === 'pending' && now > assignment.dueAt,
           submission: submission

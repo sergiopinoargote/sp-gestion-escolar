@@ -8,8 +8,9 @@ import {
   type GradingEngine,
   type PeriodResult,
 } from '@sge/grading-engine';
+import { MemoryCache } from '../../infrastructure/cache/memory-cache';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
-import { CountryConfigService } from '../country-config/country-config.service';
+import { CountryConfigService, institutionKey, REFERENCE_TTL_MS } from '../country-config/country-config.service';
 
 const CHUNK = 100;
 const num = (value: Prisma.Decimal | null) => (value === null ? null : Number(value));
@@ -34,11 +35,15 @@ export class GradebookService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly countryConfigs: CountryConfigService,
+    private readonly cache: MemoryCache,
   ) {}
 
   async engineFor(institutionId: string): Promise<GradingEngine> {
-    const { profile } = await this.countryConfigs.profileForInstitution(institutionId);
-    return createGradingEngine(profile.grading);
+    // El motor depende solo del perfil: se guarda junto a él y se invalida con él.
+    return this.cache.getOrLoad(`${institutionKey(institutionId)}engine`, REFERENCE_TTL_MS, async () => {
+      const { profile } = await this.countryConfigs.profileForInstitution(institutionId);
+      return createGradingEngine(profile.grading);
+    });
   }
 
   /** Lleva un puntaje (p. ej. 17/20) a la escala del país (8,50 sobre 10). */

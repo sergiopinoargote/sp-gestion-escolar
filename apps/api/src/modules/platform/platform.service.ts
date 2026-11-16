@@ -17,21 +17,36 @@ const isPlatform = (settings: Prisma.JsonValue) =>
 export class PlatformService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /**
+   * Instituciones con su director y conteos. Los conteos se agregan en la base de datos: cargar todos los
+   * usuarios de todas las instituciones para contarlos en memoria crecía con cada estudiante matriculado.
+   */
   async list() {
-    const institutions = await this.prisma.institution.findMany({
-      include: {
-        countryConfig: true,
-        users: {
-          where: { deletedAt: null },
-          select: { roles: { select: { role: { select: { code: true } } } }, firstName: true, lastName: true, email: true },
+    const [institutions, directors, counts] = await Promise.all([
+      this.prisma.institution.findMany({
+        include: {
+          countryConfig: true,
+          academicYears: { where: { isCurrent: true }, select: { name: true, _count: { select: { courses: true } } } },
         },
-        academicYears: { where: { isCurrent: true }, select: { name: true, _count: { select: { courses: true } } } },
-      },
-      orderBy: { name: 'asc' },
-    });
+        orderBy: { name: 'asc' },
+      }),
+      this.prisma.user.findMany({
+        where: { deletedAt: null, roles: { some: { role: { code: 'DIRECTOR' } } } },
+        select: { institutionId: true, firstName: true, lastName: true, email: true },
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+      }),
+      this.prisma.$queryRaw<{ institutionId: string; code: string; total: number }[]>`
+        SELECT u."institutionId", r.code::text AS code, count(*)::int AS total
+        FROM users u
+        JOIN user_roles ur ON ur."userId" = u.id
+        JOIN roles r ON r.id = ur."roleId"
+        WHERE u."deletedAt" IS NULL AND r.code IN ('TEACHER', 'STUDENT')
+        GROUP BY u."institutionId", r.code`,
+    ]);
+    const count = (institutionId: string, code: string) =>
+      counts.find((c) => c.institutionId === institutionId && c.code === code)?.total ?? 0;
+
     return institutions.filter((institution) => !isPlatform(institution.settings)).map((institution) => {
-      const withRole = (code: string) => institution.users.filter((u) => u.roles.some((r) => r.role.code === code));
-      const directors = withRole('DIRECTOR');
       const year = institution.academicYears[0];
       return {
         id: institution.id,
@@ -42,13 +57,16 @@ export class PlatformService {
         countryName: institution.countryConfig.name,
         currentYear: year?.name ?? null,
         courses: year?._count.courses ?? 0,
-        teachers: withRole('TEACHER').length,
-        students: withRole('STUDENT').length,
-        directors: directors.map((d) => ({ name: `${d.firstName} ${d.lastName}`, email: d.email })),
+        teachers: count(institution.id, 'TEACHER'),
+        students: count(institution.id, 'STUDENT'),
+        directors: directors
+          .filter((d) => d.institutionId === institution.id)
+          .map((d) => ({ name: `${d.firstName} ${d.lastName}`, email: d.email })),
         createdAt: institution.createdAt,
       };
     });
   }
+
 
   /** Crea una institución con su director, que ya puede iniciar sesión. */
   async create(dto: CreateInstitutionDto) {

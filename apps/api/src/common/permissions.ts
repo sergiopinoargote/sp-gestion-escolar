@@ -18,6 +18,9 @@ export const PERMISSIONS = {
   'conduct:write': 'Registrar conducta e incidencias',
   'reports:generate': 'Generar boletines y actas',
   'analytics:read': 'Ver el tablero analítico',
+  'library:read': 'Consultar la biblioteca',
+  'library:write': 'Subir material a la biblioteca para sus clases',
+  'library:manage': 'Gestionar la biblioteca de la institución',
   'platform:manage': 'Administrar la plataforma: instituciones y acceso a todas ellas',
 } as const;
 
@@ -39,6 +42,8 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
     'grades:write',
     'grades:read',
     'conduct:write',
+    'library:read',
+    'library:write',
   ],
   STUDENT: [
     'academic:read',
@@ -47,8 +52,9 @@ export const ROLE_PERMISSIONS: Record<RoleKey, PermissionKey[]> = {
     'assignments:read',
     'submissions:write',
     'grades:read',
+    'library:read',
   ],
-  GUARDIAN: ['academic:read', 'attendance:read', 'justifications:submit', 'assignments:read', 'grades:read'],
+  GUARDIAN: ['academic:read', 'attendance:read', 'justifications:submit', 'assignments:read', 'grades:read', 'library:read'],
 };
 
 export const ROLE_NAMES: Record<RoleKey, string> = {

@@ -4,7 +4,9 @@ import { AppException } from '../../common/app.exception';
 import type { AuthUser } from '../../common/auth-user';
 import { PrismaService } from '../../infrastructure/prisma/prisma.service';
 import { AccessService, courseTaughtBy } from '../access/access.service';
-import type { AttachmentDto, CreateAssignmentDto, RubricCriterionDto, UpdateAssignmentDto } from './dto/assignment.dto';
+import { visibleResourceWhere } from '../library/library-visibility';
+import type { AttachmentDto, CreateAssignmentDto, QuestionDto, RubricCriterionDto, UpdateAssignmentDto } from './dto/assignment.dto';
+import { questionRows, questionsTotal, validateQuestions } from './questions';
 
 export const assignmentInclude = {
   courseSubject: { include: { subject: true, teacher: true, course: { include: { gradeLevel: true } } } },
@@ -12,6 +14,7 @@ export const assignmentInclude = {
   category: true,
   attachments: { include: { file: true }, orderBy: { title: 'asc' } },
   gradeItem: true,
+  questions: { orderBy: { order: 'asc' }, include: { resource: { select: { id: true, title: true } } } },
 } satisfies Prisma.AssignmentInclude;
 
 export type AssignmentWithDetails = Prisma.AssignmentGetPayload<{ include: typeof assignmentInclude }>;
@@ -19,7 +22,27 @@ export type AssignmentWithDetails = Prisma.AssignmentGetPayload<{ include: typeo
 const invalid = (code: string, message: string, details?: unknown) => new AppException(422, code, message, details);
 const sum = (rubric: RubricCriterionDto[]) => Math.round(rubric.reduce((total, c) => total + c.maxPoints, 0) * 100) / 100;
 
-export function serializeAssignment(assignment: AssignmentWithDetails) {
+/**
+ * `revealAnswers`: el personal siempre ve la respuesta correcta; el estudiante, solo cuando su entrega
+ * ya está calificada.
+ */
+export function serializeAnswer(a: {
+  questionId: string;
+  answer: Prisma.JsonValue;
+  autoPoints: Prisma.Decimal | null;
+  teacherPoints: Prisma.Decimal | null;
+  comment: string | null;
+}) {
+  return {
+    questionId: a.questionId,
+    answer: a.answer,
+    autoPoints: a.autoPoints === null ? null : Number(a.autoPoints),
+    teacherPoints: a.teacherPoints === null ? null : Number(a.teacherPoints),
+    comment: a.comment,
+  };
+}
+
+export function serializeAssignment(assignment: AssignmentWithDetails, revealAnswers = true) {
   const { courseSubject } = assignment;
   return {
     id: assignment.id,
@@ -43,6 +66,18 @@ export function serializeAssignment(assignment: AssignmentWithDetails) {
       title: attachment.title,
       url: attachment.url,
       file: attachment.file ? { id: attachment.file.id, fileName: attachment.file.fileName } : null,
+    })),
+    questions: assignment.questions.map((q) => ({
+      id: q.id,
+      order: q.order,
+      kind: q.kind,
+      prompt: q.prompt,
+      options: q.options,
+      points: Number(q.points),
+      resource: q.resource,
+      pageFrom: q.pageFrom,
+      pageTo: q.pageTo,
+      ...(revealAnswers ? { correct: q.correct ?? null } : {}),
     })),
   };
 }
@@ -69,7 +104,9 @@ export class AssignmentsService {
     if (dto.categoryId && !year.gradeCategories.some((c) => c.id === dto.categoryId)) {
       throw invalid('INVALID_CATEGORY', 'La categoría no pertenece al año lectivo de este curso.');
     }
-    this.assertGrading(dto.categoryId ?? null, dto.maxScore ?? null, dto.rubric ?? null);
+    const questions = dto.questions ?? [];
+    const maxScore = await this.resolveQuestions(user, questions, dto.categoryId ?? null, dto.maxScore ?? null, dto.rubric ?? null);
+    this.assertGrading(dto.categoryId ?? null, maxScore, dto.rubric ?? null);
     await this.assertAttachments(user, dto.attachments ?? []);
 
     const assignment = await this.prisma.assignment.create({
@@ -81,11 +118,12 @@ export class AssignmentsService {
         title: dto.title.trim(),
         instructions: dto.instructions.trim(),
         type: dto.type ?? 'HOMEWORK',
-        maxScore: dto.maxScore ?? null,
+        maxScore,
         rubric: (dto.rubric as unknown as Prisma.InputJsonValue) ?? Prisma.JsonNull,
         dueAt: new Date(dto.dueAt),
         allowLate: dto.allowLate ?? false,
         attachments: { create: this.attachmentRows(dto.attachments ?? []) },
+        questions: { create: questionRows(questions) },
       },
       include: assignmentInclude,
     });
@@ -96,6 +134,9 @@ export class AssignmentsService {
     const assignment = await this.findForOwner(user, id);
     if (assignment.period.isClosed) throw invalid('PERIOD_CLOSED', `${assignment.period.name} está cerrado.`);
 
+    if (dto.questions !== undefined && assignment.publishedAt) {
+      throw new AppException(409, 'QUESTIONS_LOCKED', 'Tras publicar, las preguntas ya no se pueden cambiar.');
+    }
     const changesGrading = dto.categoryId !== undefined || dto.maxScore !== undefined || dto.rubric !== undefined;
     if (assignment.publishedAt && changesGrading) {
       throw invalid('LOCKED_AFTER_PUBLISH', 'Tras publicar no se pueden cambiar la categoría, el puntaje ni la rúbrica.');
@@ -107,16 +148,34 @@ export class AssignmentsService {
         });
         if (!category) throw invalid('INVALID_CATEGORY', 'La categoría no pertenece al año lectivo de este curso.');
       }
-      this.assertGrading(
-        dto.categoryId ?? assignment.categoryId,
-        dto.maxScore ?? (assignment.maxScore === null ? null : Number(assignment.maxScore)),
-        dto.rubric ?? (assignment.rubric as RubricCriterionDto[] | null),
-      );
+    }
+    let maxScore = dto.maxScore;
+    if (changesGrading || dto.questions !== undefined) {
+      const categoryId = dto.categoryId ?? assignment.categoryId;
+      const rubric = dto.rubric ?? (assignment.rubric as RubricCriterionDto[] | null);
+      const questions: QuestionDto[] =
+        dto.questions ??
+        assignment.questions.map((q) => ({
+          kind: q.kind,
+          prompt: q.prompt,
+          points: Number(q.points),
+          options: (q.options as string[] | null) ?? undefined,
+          correct: (q.correct as number | boolean | null) ?? undefined,
+          resourceId: q.resourceId ?? undefined,
+          pageFrom: q.pageFrom ?? undefined,
+          pageTo: q.pageTo ?? undefined,
+        }));
+      const current = dto.maxScore ?? (assignment.maxScore === null ? null : Number(assignment.maxScore));
+      // Al cambiar las preguntas, el puntaje anterior ya no sirve de referencia: manda la suma nueva.
+      const resolved = await this.resolveQuestions(user, dto.questions ?? [], categoryId, dto.questions ? (dto.maxScore ?? null) : current, rubric, questions);
+      this.assertGrading(categoryId, resolved, rubric);
+      maxScore = questions.length > 0 ? (resolved ?? undefined) : dto.maxScore;
     }
     if (dto.attachments) await this.assertAttachments(user, dto.attachments);
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (dto.attachments) await tx.assignmentAttachment.deleteMany({ where: { assignmentId: id } });
+      if (dto.questions) await tx.assignmentQuestion.deleteMany({ where: { assignmentId: id } });
       const result = await tx.assignment.update({
         where: { id },
         data: {
@@ -126,9 +185,10 @@ export class AssignmentsService {
           dueAt: dto.dueAt ? new Date(dto.dueAt) : undefined,
           allowLate: dto.allowLate,
           categoryId: dto.categoryId,
-          maxScore: dto.maxScore,
+          maxScore,
           rubric: dto.rubric ? (dto.rubric as unknown as Prisma.InputJsonValue) : undefined,
           attachments: dto.attachments ? { create: this.attachmentRows(dto.attachments) } : undefined,
+          questions: dto.questions ? { create: questionRows(dto.questions) } : undefined,
         },
         include: assignmentInclude,
       });
@@ -213,10 +273,10 @@ export class AssignmentsService {
     }
     const submission = await this.prisma.submission.findUnique({
       where: { assignmentId_enrollmentId: { assignmentId: id, enrollmentId: enrollment.id } },
-      include: { files: { include: { file: true } }, grade: true },
+      include: { files: { include: { file: true } }, grade: true, answers: true },
     });
     return {
-      ...serializeAssignment(assignment),
+      ...serializeAssignment(assignment, submission?.status === 'GRADED'),
       submission: submission
         ? {
             id: submission.id,
@@ -226,7 +286,8 @@ export class AssignmentsService {
             isLate: submission.isLate,
             feedback: submission.feedback,
             score: submission.grade?.score == null ? null : Number(submission.grade.score),
-            files: submission.files.map((f) => ({ id: f.file.id, fileName: f.file.fileName })),
+            files: submission.files.map((f) => ({ id: f.file.id, fileName: f.file.fileName, questionId: f.questionId })),
+            answers: submission.answers.map(serializeAnswer),
           }
         : null,
     };
@@ -267,6 +328,39 @@ export class AssignmentsService {
         throw invalid('INVALID_RUBRIC', `La rúbrica suma ${sum(rubric)} puntos y el puntaje máximo es ${maxScore}.`);
       }
     }
+  }
+
+  /**
+   * Valida las preguntas y devuelve el puntaje máximo de la tarea: la suma de puntos si tiene preguntas
+   * y es calificada; si no, el puntaje recibido. `toValidate` son las preguntas nuevas (se validan y
+   * se comprueban sus libros); `all`, las que quedarán en la tarea.
+   */
+  private async resolveQuestions(
+    user: AuthUser,
+    toValidate: QuestionDto[],
+    categoryId: string | null,
+    maxScore: number | null,
+    rubric: RubricCriterionDto[] | null,
+    all: QuestionDto[] = toValidate,
+  ): Promise<number | null> {
+    if (all.length === 0) return maxScore;
+    if (rubric && rubric.length > 0) {
+      throw invalid('QUESTIONS_WITH_RUBRIC', 'Una tarea con preguntas se puntúa por pregunta, no con rúbrica.');
+    }
+    validateQuestions(toValidate);
+    const total = questionsTotal(all);
+    if (maxScore !== null && maxScore !== total) {
+      throw invalid('INVALID_MAX_SCORE', `Las preguntas suman ${total} puntos y el puntaje máximo es ${maxScore}.`);
+    }
+    const resourceIds = [...new Set(toValidate.flatMap((q) => (q.resourceId ? [q.resourceId] : [])))];
+    if (resourceIds.length > 0) {
+      const visible = await visibleResourceWhere(this.prisma, user, this.access.isDirector(user));
+      const found = await this.prisma.libraryResource.count({ where: { id: { in: resourceIds }, isActive: true, AND: [visible] } });
+      if (found !== resourceIds.length) {
+        throw invalid('INVALID_RESOURCE_REF', 'Alguna pregunta apunta a un libro que no existe o que no puedes usar.');
+      }
+    }
+    return categoryId === null ? null : total;
   }
 
   private async assertAttachments(user: AuthUser, attachments: AttachmentDto[]): Promise<void> {

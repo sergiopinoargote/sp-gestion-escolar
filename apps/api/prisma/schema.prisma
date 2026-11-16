@@ -136,6 +136,7 @@ model Institution {
   subjects      Subject[]
   files         FileAsset[]
   auditLogs     AuditLog[]
+  libraryResources LibraryResource[]
 
   @@index([countryConfigId])
   @@map("institutions")
@@ -179,10 +180,13 @@ model User {
   incidentsReported      DisciplinaryIncident[]
   reportCardsGenerated   ReportCard[]
   auditLogs              AuditLog[]
+  libraryUploads         LibraryResource[]
 
   @@unique([institutionId, email])
   @@unique([institutionId, nationalId])
   @@index([institutionId, status])
+  /// Inicio de sesión: el correo se busca sin conocer la institución.
+  @@index([email])
   @@map("users")
 }
 
@@ -345,6 +349,7 @@ model GradeLevel {
 
   institution Institution @relation(fields: [institutionId], references: [id])
   courses     Course[]
+  libraryResources LibraryResource[]
 
   @@unique([institutionId, levelCode, yearNumber, track])
   @@map("grade_levels")
@@ -381,6 +386,7 @@ model Subject {
 
   institution    Institution     @relation(fields: [institutionId], references: [id])
   courseSubjects CourseSubject[]
+  libraryResources LibraryResource[]
 
   @@unique([institutionId, code])
   @@map("subjects")
@@ -405,6 +411,7 @@ model CourseSubject {
   periodGrades   PeriodGrade[]
   finalGrades    FinalGrade[]
   incidents      DisciplinaryIncident[]
+  libraryResources LibraryResource[]
 
   @@unique([courseId, subjectId])
   @@index([teacherId])
@@ -530,6 +537,7 @@ model AbsenceJustification {
   attendances Attendance[]
 
   @@index([enrollmentId, status])
+  @@index([attachmentId])
   @@map("absence_justifications")
 }
 
@@ -555,6 +563,7 @@ model FileAsset {
   assignmentAttachments AssignmentAttachment[]
   submissionFiles       SubmissionFile[]
   reportCards           ReportCard[]
+  libraryResource       LibraryResource?
 
   @@index([institutionId])
   @@map("file_assets")
@@ -609,6 +618,7 @@ model Assignment {
   attachments   AssignmentAttachment[]
   submissions   Submission[]
   gradeItem     GradeItem?
+  questions     AssignmentQuestion[]
 
   @@index([courseSubjectId, periodId])
   @@index([dueAt])
@@ -627,6 +637,7 @@ model AssignmentAttachment {
   file       FileAsset? @relation(fields: [fileId], references: [id])
 
   @@index([assignmentId])
+  @@index([fileId])
   @@map("assignment_attachments")
 }
 
@@ -648,6 +659,7 @@ model Submission {
   enrollment Enrollment       @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
   files      SubmissionFile[]
   grade      Grade? // la nota vive en Grade: una sola fuente de verdad
+  answers    SubmissionAnswer[]
 
   @@unique([assignmentId, enrollmentId])
   @@index([enrollmentId, status])
@@ -657,11 +669,16 @@ model Submission {
 model SubmissionFile {
   submissionId String @db.Uuid
   fileId       String @db.Uuid
+  /// Pregunta de tipo archivo a la que responde (null = entrega general).
+  questionId   String? @db.Uuid
 
   submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   file       FileAsset  @relation(fields: [fileId], references: [id])
+  question   AssignmentQuestion? @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@id([submissionId, fileId])
+  /// Permiso de descarga: ¿este archivo forma parte de alguna entrega?
+  @@index([fileId])
   @@map("submission_files")
 }
 
@@ -848,4 +865,114 @@ model AuditLog {
   @@index([institutionId, createdAt])
   @@index([entity, entityId])
   @@map("audit_logs")
+}
+
+// ----------------------------------------------------------------------------
+// BIBLIOTECA: textos del estudiante y guías del docente (PDF)
+// ----------------------------------------------------------------------------
+
+enum LibraryKind {
+  STUDENT_TEXT
+  TEACHER_GUIDE
+}
+
+model LibraryResource {
+  id              String      @id @default(uuid()) @db.Uuid
+  institutionId   String      @db.Uuid
+  kind            LibraryKind
+  title           String
+  publisher       String?
+  edition         String?
+  gradeLevelId    String?     @db.Uuid
+  subjectId       String?     @db.Uuid
+  /// Material que un docente sube solo para su clase.
+  courseSubjectId String?     @db.Uuid
+  fileId          String      @unique @db.Uuid
+  pageCount       Int?
+  uploadedById    String      @db.Uuid
+  /// La institución declara que tiene derecho a usar este material.
+  rightsConfirmed Boolean
+  isActive        Boolean     @default(true)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  institution   Institution    @relation(fields: [institutionId], references: [id])
+  gradeLevel    GradeLevel?    @relation(fields: [gradeLevelId], references: [id])
+  subject       Subject?       @relation(fields: [subjectId], references: [id])
+  courseSubject CourseSubject? @relation(fields: [courseSubjectId], references: [id], onDelete: SetNull)
+  file          FileAsset      @relation(fields: [fileId], references: [id])
+  uploadedBy    User           @relation(fields: [uploadedById], references: [id])
+  units         LibraryUnit[]
+  questions     AssignmentQuestion[]
+
+  @@index([institutionId, gradeLevelId, subjectId])
+  @@index([courseSubjectId])
+  @@map("library_resources")
+}
+
+model LibraryUnit {
+  id         String @id @default(uuid()) @db.Uuid
+  resourceId String @db.Uuid
+  number     Int
+  title      String
+  startPage  Int
+  endPage    Int
+
+  resource LibraryResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, number])
+  @@map("library_units")
+}
+
+// ----------------------------------------------------------------------------
+// TAREAS EN LÍNEA: preguntas que el estudiante responde en la página
+// ----------------------------------------------------------------------------
+
+enum QuestionKind {
+  TEXT
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILE
+}
+
+model AssignmentQuestion {
+  id           String       @id @default(uuid()) @db.Uuid
+  assignmentId String       @db.Uuid
+  order        Int
+  kind         QuestionKind
+  prompt       String
+  /// Opción múltiple: ["opción A", "opción B", ...]
+  options      Json?
+  /// Respuesta correcta: índice de la opción (MULTIPLE_CHOICE) o booleano (TRUE_FALSE).
+  correct      Json?
+  points       Decimal      @db.Decimal(6, 2)
+  /// Referencia opcional a páginas de un libro de la biblioteca.
+  resourceId   String?      @db.Uuid
+  pageFrom     Int?
+  pageTo       Int?
+
+  assignment Assignment         @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  resource   LibraryResource?   @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  answers    SubmissionAnswer[]
+  files      SubmissionFile[]
+
+  @@unique([assignmentId, order])
+  @@map("assignment_questions")
+}
+
+model SubmissionAnswer {
+  id            String   @id @default(uuid()) @db.Uuid
+  submissionId  String   @db.Uuid
+  questionId    String   @db.Uuid
+  /// { text } · { choice } · { value } según el tipo de pregunta
+  answer        Json?
+  autoPoints    Decimal? @db.Decimal(6, 2)
+  teacherPoints Decimal? @db.Decimal(6, 2)
+  comment       String?
+
+  submission Submission         @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   AssignmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([submissionId, questionId])
+  @@map("submission_answers")
 }

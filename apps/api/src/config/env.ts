@@ -23,4 +23,6 @@ export const env = {
   refreshTokenTtlDays: 30,
   uploadDir: process.env.UPLOAD_DIR ?? join(__dirname, '..', '..', 'uploads'),
   maxUploadBytes: 10 * 1024 * 1024,
+  /** Libros y guías de la biblioteca (solo PDF). */
+  maxLibraryUploadBytes: Number(process.env.LIBRARY_MAX_UPLOAD_BYTES ?? 200 * 1024 * 1024),
 };

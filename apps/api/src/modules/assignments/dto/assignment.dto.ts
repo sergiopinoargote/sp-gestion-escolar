@@ -1,10 +1,12 @@
 import { Type } from 'class-transformer';
 import {
+  Allow,
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -17,6 +19,9 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+
+export const QUESTION_KINDS = ['TEXT', 'MULTIPLE_CHOICE', 'TRUE_FALSE', 'FILE'] as const;
+export type QuestionKindValue = (typeof QUESTION_KINDS)[number];
 
 export const ASSIGNMENT_TYPES = ['HOMEWORK', 'LESSON', 'PROJECT', 'EXAM', 'OTHER'] as const;
 // Fecha y hora con zona explícita: "2026-10-20T23:59:00-05:00" o terminada en Z.
@@ -53,6 +58,86 @@ export class AttachmentDto {
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   @MaxLength(2000)
   url?: string;
+}
+
+/** Pregunta de una tarea en línea. Las reglas por tipo se validan en questions.ts. */
+export class QuestionDto {
+  @IsIn(QUESTION_KINDS)
+  kind: QuestionKindValue;
+
+  @IsString()
+  @Length(1, 4000)
+  prompt: string;
+
+  @IsNumber(score)
+  @Min(0.01)
+  @Max(1000)
+  points: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @IsString({ each: true })
+  @Length(1, 500, { each: true })
+  options?: string[];
+
+  /** Índice de la opción correcta (opción múltiple) o booleano (verdadero/falso). */
+  @Allow()
+  correct?: number | boolean;
+
+  @IsOptional()
+  @IsUUID()
+  resourceId?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  pageFrom?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  pageTo?: number;
+}
+
+export class AnswerDto {
+  @IsUUID()
+  questionId: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  text?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  choice?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  value?: boolean;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(5)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  fileIds?: string[];
+}
+
+export class QuestionScoreDto {
+  @IsUUID()
+  questionId: string;
+
+  @IsNumber(score)
+  @Min(0)
+  points: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  comment?: string;
 }
 
 export class CreateAssignmentDto {
@@ -102,6 +187,12 @@ export class CreateAssignmentDto {
   @ValidateNested({ each: true })
   @Type(() => AttachmentDto)
   attachments?: AttachmentDto[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionDto)
+  questions?: QuestionDto[];
 }
 
 export class UpdateAssignmentDto {
@@ -150,6 +241,12 @@ export class UpdateAssignmentDto {
   @ValidateNested({ each: true })
   @Type(() => AttachmentDto)
   attachments?: AttachmentDto[];
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionDto)
+  questions?: QuestionDto[];
 }
 
 export class StudentAssignmentsQueryDto {
@@ -170,6 +267,13 @@ export class SaveSubmissionDto {
   @ArrayUnique()
   @IsUUID(undefined, { each: true })
   fileIds?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => AnswerDto)
+  answers?: AnswerDto[];
 
   /** false guarda un borrador; true entrega al docente. */
   @IsBoolean()
@@ -209,6 +313,13 @@ export class GradeSubmissionDto {
   @ValidateNested({ each: true })
   @Type(() => RubricScoreDto)
   rubricScores?: RubricScoreDto[];
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => QuestionScoreDto)
+  questionScores?: QuestionScoreDto[];
 }
 
 export class ReturnSubmissionDto {

@@ -68,6 +68,37 @@ async function school({ directorEmail, scheme, start, end, gradeFilter, section,
   return { director, year, course, subjects: withSubjects.subjects, roster, teacherIds };
 }
 
+/** PDF mínimo de N páginas ("Página 1", "Página 2"…) para el libro de ejemplo de la biblioteca. */
+function samplePdf(title, pages) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>'];
+  const font = 3 + pages * 2;
+  objects.push(`<< /Type /Pages /Kids [${Array.from({ length: pages }, (_, i) => `${3 + i * 2} 0 R`).join(' ')}] /Count ${pages} >>`);
+  for (let i = 0; i < pages; i += 1) {
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${4 + i * 2} 0 R /Resources << /Font << /F1 ${font} 0 R >> >> >>`);
+    const text = `BT /F1 36 Tf 80 440 Td (${title} - Pagina ${i + 1}) Tj ET`;
+    objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+  }
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  let out = '%PDF-1.4\n';
+  const offsets = objects.map((body, i) => {
+    const at = out.length;
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+    return at;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
+
+async function uploadBook(token, bytes, name) {
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: 'application/pdf' }), name);
+  const response = await fetch(`${BASE}/library/files`, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: form });
+  if (!response.ok) throw new Error(`POST /library/files → ${response.status} ${await response.text()}`);
+  return response.json();
+}
+
 async function grades(teacher, courseSubjectId, period, categoryId, title, roster, scores, maxScore = 10) {
   const item = await call(teacher, 'POST', `/course-subjects/${courseSubjectId}/grade-items`, {
     periodId: period.id, categoryId, title, maxScore, date: period.startDate,
@@ -151,7 +182,30 @@ if (ec) {
     dueAt: '2026-11-20T23:59:00-05:00',
   });
   await call(maria, 'POST', `/assignments/${reading.id}/publish`);
-  console.log('  Ecuador: 8.º EGB A con 6 estudiantes, 4 materias, notas del primer trimestre, asistencia y 2 tareas.');
+
+  // Biblioteca: texto de Matemática con sus unidades, y una tarea en línea que remite a él.
+  const mathSubject = ec.subjects.find((s) => s.subject.name === 'Matemática').subject.id;
+  const pdf = await uploadBook(ec.director, samplePdf('Matematica 8', 12), 'Matemática 8.º EGB.pdf');
+  const book = await call(ec.director, 'POST', '/library/resources', {
+    kind: 'STUDENT_TEXT', title: 'Matemática 8.º EGB', publisher: 'Ministerio de Educación del Ecuador', edition: '2026',
+    fileId: pdf.id, gradeLevelId: ec.course.gradeLevel.id, subjectId: mathSubject, rightsConfirmed: true, pageCount: 12,
+    units: [
+      { number: 1, title: 'Números enteros', startPage: 1, endPage: 4 },
+      { number: 2, title: 'Números racionales', startPage: 5, endPage: 8 },
+      { number: 3, title: 'Geometría', startPage: 9, endPage: 12 },
+    ],
+  });
+  const quiz = await call(maria, 'POST', `/course-subjects/${subject('Matemática')}/assignments`, {
+    periodId: t1.id, categoryId: cat('INSUMOS'), title: 'Números enteros en línea', type: 'LESSON',
+    instructions: 'Responde las tres preguntas. Puedes revisar la unidad 1 del libro.', dueAt: '2026-11-25T23:59:00-05:00',
+    questions: [
+      { kind: 'MULTIPLE_CHOICE', prompt: '¿Cuánto es −3 + 5?', options: ['−8', '−2', '2', '8'], correct: 2, points: 4, resourceId: book.id, pageFrom: 2, pageTo: 3 },
+      { kind: 'TRUE_FALSE', prompt: 'Todo número natural es también un número entero.', correct: true, points: 2 },
+      { kind: 'TEXT', prompt: 'Explica con tus palabras qué es el valor absoluto y da un ejemplo.', points: 4 },
+    ],
+  });
+  await call(maria, 'POST', `/assignments/${quiz.id}/publish`);
+  console.log('  Ecuador: 8.º EGB A con 6 estudiantes, 4 materias, notas del primer trimestre, asistencia, 3 tareas y un libro en la biblioteca.');
 }
 
 // ------------------------------------------------------------------- ITALIA

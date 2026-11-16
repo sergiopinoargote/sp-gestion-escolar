@@ -154,10 +154,9 @@ export class AuthService {
     };
   }
 
+  /** Institución con su perfil de país, desde la caché de referencia (ver CountryConfigService). */
   private async loadInstitution(id: string) {
-    const institution = await this.prisma.institution.findUnique({ where: { id }, include: { countryConfig: true } });
-    if (!institution) throw new AppException(404, 'INSTITUTION_NOT_FOUND', 'La institución no existe.');
-    return institution;
+    return (await this.countryConfigs.profileForInstitution(id)).institution;
   }
 
   private async issueSession(user: UserWithAccess, institutionId: string, userAgent?: string) {

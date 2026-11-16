@@ -5,6 +5,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { env } from './config/env';
+import { CacheModule } from './infrastructure/cache/cache.module';
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { AccessModule } from './modules/access/access.module';
 import { AcademicModule } from './modules/academic/academic.module';
@@ -15,6 +16,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CountryConfigModule } from './modules/country-config/country-config.module';
 import { FilesModule } from './modules/files/files.module';
 import { GradebookModule } from './modules/gradebook/gradebook.module';
+import { LibraryModule } from './modules/library/library.module';
 import { PlatformModule } from './modules/platform/platform.module';
 import { HealthController } from './modules/health/health.controller';
 import { UsersModule } from './modules/users/users.module';
@@ -27,6 +29,7 @@ import { UsersModule } from './modules/users/users.module';
       signOptions: { expiresIn: env.accessTokenTtlSeconds },
     }),
     PrismaModule,
+    CacheModule,
     AccessModule,
     AuthModule,
     CountryConfigModule,
@@ -38,6 +41,7 @@ import { UsersModule } from './modules/users/users.module';
     AssignmentsModule,
     GradebookModule,
     PlatformModule,
+    LibraryModule,
   ],
   controllers: [HealthController],
   providers: [
