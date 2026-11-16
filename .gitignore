@@ -10,3 +10,4 @@ uploads/
 .pgdata/
 next-env.d.ts
 *.tsbuildinfo
+.superpowers/
