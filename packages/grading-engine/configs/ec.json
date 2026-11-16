@@ -1,0 +1,22 @@
+{
+  "countryCode": "EC",
+  "strategy": "weighted-categories",
+  "scale": { "min": 0, "max": 10, "passing": 7, "decimals": 2, "rounding": "TRUNCATE" },
+  "qualitativeBands": [
+    { "code": "DAR", "label": "Domina los aprendizajes requeridos", "min": 9 },
+    { "code": "AAR", "label": "Alcanza los aprendizajes requeridos", "min": 7 },
+    { "code": "PAAR", "label": "Está próximo a alcanzar los aprendizajes requeridos", "min": 4.01 },
+    { "code": "NAAR", "label": "No alcanza los aprendizajes requeridos", "min": 0 }
+  ],
+  "categories": [
+    { "code": "INSUMOS", "name": "Insumos (tareas, lecciones, proyectos)", "weight": 0.7, "kind": "FORMATIVE" },
+    { "code": "SUMATIVA", "name": "Evaluación sumativa", "weight": 0.3, "kind": "SUMMATIVE" }
+  ],
+  "final": {
+    "periodAggregation": "MEAN",
+    "decimals": 2,
+    "rounding": "TRUNCATE",
+    "supplementary": { "minAverage": 4.01, "passingScore": 7, "recordedScore": 7 }
+  },
+  "promotion": {}
+}

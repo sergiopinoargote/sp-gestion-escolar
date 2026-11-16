@@ -1,0 +1,849 @@
+// =============================================================================
+// Sistema de Gestión Escolar (LMS/SIS) multi-país — Schema de Prisma
+// PostgreSQL · Perfiles iniciales: Ecuador (EC) e Italia (IT)
+//
+// Principio rector: lo que cambia por país vive en CountryConfig.config (JSON),
+// no en columnas ni enums. Agregar un tercer país = insertar un registro.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// ENUMS (solo conceptos universales; nada específico de un país)
+// ----------------------------------------------------------------------------
+
+enum RoleCode {
+  SUPER_ADMIN // operador de la plataforma (multi-institución)
+  DIRECTOR
+  TEACHER
+  STUDENT
+  GUARDIAN
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  WITHDRAWN // retirado / ritirato
+  TRANSFERRED
+  COMPLETED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE // atraso / ritardo
+  EARLY_EXIT // salida anticipada / uscita anticipata
+  JUSTIFIED
+}
+
+enum JustificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum GradeCategoryKind {
+  FORMATIVE // insumos (EC) · scritto/orale/pratico (IT)
+  SUMMATIVE // evaluación sumativa / examen de periodo
+}
+
+enum AssignmentType {
+  HOMEWORK
+  LESSON
+  PROJECT
+  EXAM
+  OTHER
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED // devuelta para corregir
+  GRADED
+}
+
+enum FinalStatus {
+  PASSED
+  FAILED
+  SUPPLEMENTARY // supletorio (EC) · giudizio sospeso / debito formativo (IT)
+  IN_PROGRESS
+}
+
+enum IncidentSeverity {
+  NOTE // observación / nota disciplinare
+  MINOR
+  SERIOUS
+  VERY_SERIOUS
+}
+
+// ----------------------------------------------------------------------------
+// CONFIGURACIÓN MULTI-PAÍS Y TENANT
+// ----------------------------------------------------------------------------
+
+/// Perfil de país versionado. `gradingStrategy` es la clave que resuelve el
+/// motor (patrón Strategy); `config` contiene niveles, esquemas de periodos,
+/// escala, equivalencias cualitativas, pesos, modo de asistencia, etiquetas
+/// i18n y plantilla de boletín. Se valida con Zod al cargar.
+model CountryConfig {
+  id              String   @id @default(uuid()) @db.Uuid
+  countryCode     String   @db.Char(2) // ISO 3166-1: "EC", "IT"
+  version         Int      @default(1)
+  name            String // "Ecuador — MinEduc 2026"
+  locale          String // "es-EC", "it-IT"
+  timezone        String // "America/Guayaquil", "Europe/Rome"
+  gradingStrategy String // "weighted-categories" | "arithmetic-mean" | ...
+  config          Json
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  institutions Institution[]
+
+  @@unique([countryCode, version])
+  @@map("country_configs")
+}
+
+/// Tenant. Toda fila de negocio cuelga, directa o indirectamente, de aquí.
+model Institution {
+  id              String   @id @default(uuid()) @db.Uuid
+  countryConfigId String   @db.Uuid
+  name            String
+  officialCode    String? // código AMIE (EC) · codice meccanografico (IT)
+  address         String?
+  city            String?
+  logoUrl         String?
+  /// Sobrescrituras puntuales del perfil del país (deep-merge sobre config).
+  settings        Json     @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  countryConfig CountryConfig  @relation(fields: [countryConfigId], references: [id])
+  users         User[]
+  academicYears AcademicYear[]
+  gradeLevels   GradeLevel[]
+  subjects      Subject[]
+  files         FileAsset[]
+  auditLogs     AuditLog[]
+
+  @@index([countryConfigId])
+  @@map("institutions")
+}
+
+// ----------------------------------------------------------------------------
+// USUARIOS, ROLES Y PERMISOS (RBAC)
+// ----------------------------------------------------------------------------
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  institutionId String     @db.Uuid
+  email         String
+  passwordHash  String
+  firstName     String
+  lastName      String
+  nationalId    String? // cédula (EC) · codice fiscale (IT)
+  phone         String?
+  avatarUrl     String?
+  status        UserStatus @default(INVITED)
+  lastLoginAt   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime? // borrado lógico: los registros académicos se conservan
+
+  institution    Institution       @relation(fields: [institutionId], references: [id])
+  roles          UserRole[]
+  refreshTokens  RefreshToken[]
+  studentProfile StudentProfile?
+  guardianOf     GuardianStudent[]
+
+  tutoredCourses         Course[]
+  teachingAssignments    CourseSubject[]
+  signedLessons          LessonSession[]
+  attendanceRecorded     Attendance[]
+  justificationsSent     AbsenceJustification[] @relation("JustificationSubmitter")
+  justificationsReviewed AbsenceJustification[] @relation("JustificationReviewer")
+  uploadedFiles          FileAsset[]
+  assignmentsCreated     Assignment[]
+  gradesGiven            Grade[]
+  incidentsReported      DisciplinaryIncident[]
+  reportCardsGenerated   ReportCard[]
+  auditLogs              AuditLog[]
+
+  @@unique([institutionId, email])
+  @@unique([institutionId, nationalId])
+  @@index([institutionId, status])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        RoleCode @unique
+  name        String
+  description String?
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+/// Permiso atómico "recurso:acción", p. ej. "grades:write", "attendance:justify".
+model Permission {
+  id          String  @id @default(uuid()) @db.Uuid
+  key         String  @unique
+  description String?
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId     String   @db.Uuid
+  roleId     String   @db.Uuid
+  assignedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique // nunca se guarda el token en claro
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model StudentProfile {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @unique @db.Uuid
+  studentCode  String? // código de matrícula interno
+  birthDate    DateTime? @db.Date
+  medicalNotes String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  guardians   GuardianStudent[]
+  enrollments Enrollment[]
+
+  @@map("student_profiles")
+}
+
+/// Vincula un representante (User con rol GUARDIAN) con uno o más estudiantes.
+model GuardianStudent {
+  guardianId   String  @db.Uuid
+  studentId    String  @db.Uuid
+  relationship String // "madre", "padre", "tutor legal" / "genitore", "tutore"
+  isPrimary    Boolean @default(false)
+  canJustify   Boolean @default(true) // puede justificar ausencias/atrasos
+
+  guardian User           @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([guardianId, studentId])
+  @@index([studentId])
+  @@map("guardian_students")
+}
+
+// ----------------------------------------------------------------------------
+// ESTRUCTURA ACADÉMICA
+// ----------------------------------------------------------------------------
+
+model AcademicYear {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  name          String // "2026-2027"
+  /// Clave de un esquema definido en CountryConfig.config.periodSchemes:
+  /// "TRIMESTRES" | "QUIMESTRES" | "QUADRIMESTRI" | "TRIMESTRE_PENTAMESTRE"
+  periodScheme  String
+  startDate     DateTime @db.Date
+  endDate       DateTime @db.Date
+  isCurrent     Boolean  @default(false)
+  isClosed      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution     Institution      @relation(fields: [institutionId], references: [id])
+  periods         AcademicPeriod[]
+  courses         Course[]
+  gradeCategories GradeCategory[]
+
+  @@unique([institutionId, name])
+  @@map("academic_years")
+}
+
+/// Periodo de evaluación generado desde el esquema elegido al crear el año.
+model AcademicPeriod {
+  id             String    @id @default(uuid()) @db.Uuid
+  academicYearId String    @db.Uuid
+  name           String // "Primer Trimestre" · "Primo Quadrimestre"
+  order          Int
+  /// Peso del periodo en el promedio anual (0–1). Null = promedio simple.
+  weight         Decimal?  @db.Decimal(5, 4)
+  startDate      DateTime  @db.Date
+  endDate        DateTime  @db.Date
+  isClosed       Boolean   @default(false) // cerrado = notas bloqueadas
+  closedAt       DateTime?
+
+  academicYear  AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  assignments   Assignment[]
+  gradeItems    GradeItem[]
+  periodGrades  PeriodGrade[]
+  conductGrades ConductGrade[]
+  reportCards   ReportCard[]
+
+  @@unique([academicYearId, order])
+  @@map("academic_periods")
+}
+
+/// Grado/año de estudio. `levelCode` referencia CountryConfig.config.levels
+/// ("EGB", "BGU", "PRIMARIA", "SECONDARIA_I", "SECONDARIA_II").
+model GradeLevel {
+  id            String  @id @default(uuid()) @db.Uuid
+  institutionId String  @db.Uuid
+  levelCode     String
+  name          String // "8vo EGB" · "3ª Liceo Scientifico"
+  yearNumber    Int // 1..10 (EGB), 1..3 (BGU), 1..5 (Primaria)...
+  track         String? // "LICEO" | "TECNICO" | "PROFESSIONALE" | especialidad BGU
+  order         Int // orden global para listados y promoción
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+  courses     Course[]
+
+  @@unique([institutionId, levelCode, yearNumber, track])
+  @@map("grade_levels")
+}
+
+/// Curso concreto de un año lectivo: grado + paralelo/sección ("8vo EGB A").
+model Course {
+  id             String   @id @default(uuid()) @db.Uuid
+  academicYearId String   @db.Uuid
+  gradeLevelId   String   @db.Uuid
+  section        String // paralelo "A" · sezione "B"
+  tutorId        String?  @db.Uuid // tutor (EC) · coordinatore di classe (IT)
+  capacity       Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  academicYear   AcademicYear    @relation(fields: [academicYearId], references: [id])
+  gradeLevel     GradeLevel      @relation(fields: [gradeLevelId], references: [id])
+  tutor          User?           @relation(fields: [tutorId], references: [id])
+  courseSubjects CourseSubject[]
+  enrollments    Enrollment[]
+
+  @@unique([academicYearId, gradeLevelId, section])
+  @@map("courses")
+}
+
+model Subject {
+  id            String  @id @default(uuid()) @db.Uuid
+  institutionId String  @db.Uuid
+  code          String // "MAT", "LEN", "ITA"
+  name          String
+  area          String? // área de conocimiento / asse culturale
+  isActive      Boolean @default(true)
+
+  institution    Institution     @relation(fields: [institutionId], references: [id])
+  courseSubjects CourseSubject[]
+
+  @@unique([institutionId, code])
+  @@map("subjects")
+}
+
+/// Carga horaria: una materia dictada en un curso por un docente.
+/// Es el eje del LMS: tareas, notas, sesiones y horario cuelgan de aquí.
+model CourseSubject {
+  id          String @id @default(uuid()) @db.Uuid
+  courseId    String @db.Uuid
+  subjectId   String @db.Uuid
+  teacherId   String @db.Uuid
+  weeklyHours Int
+
+  course         Course                 @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  subject        Subject                @relation(fields: [subjectId], references: [id])
+  teacher        User                   @relation(fields: [teacherId], references: [id])
+  scheduleSlots  ScheduleSlot[]
+  lessonSessions LessonSession[]
+  assignments    Assignment[]
+  gradeItems     GradeItem[]
+  periodGrades   PeriodGrade[]
+  finalGrades    FinalGrade[]
+  incidents      DisciplinaryIncident[]
+
+  @@unique([courseId, subjectId])
+  @@index([teacherId])
+  @@map("course_subjects")
+}
+
+model ScheduleSlot {
+  id              String  @id @default(uuid()) @db.Uuid
+  courseSubjectId String  @db.Uuid
+  dayOfWeek       Int // 1 = lunes … 7 = domingo (ISO 8601)
+  hourIndex       Int // 1ª hora, 2ª hora…
+  startTime       String  @db.Char(5) // "07:30" hora local de la institución
+  endTime         String  @db.Char(5)
+  room            String?
+
+  courseSubject CourseSubject @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+
+  @@unique([courseSubjectId, dayOfWeek, hourIndex])
+  @@map("schedule_slots")
+}
+
+model Enrollment {
+  id          String           @id @default(uuid()) @db.Uuid
+  studentId   String           @db.Uuid
+  courseId    String           @db.Uuid
+  status      EnrollmentStatus @default(ACTIVE)
+  enrolledAt  DateTime         @default(now())
+  withdrawnAt DateTime?
+
+  student        StudentProfile         @relation(fields: [studentId], references: [id])
+  course         Course                 @relation(fields: [courseId], references: [id])
+  attendance     Attendance[]
+  justifications AbsenceJustification[]
+  submissions    Submission[]
+  grades         Grade[]
+  periodGrades   PeriodGrade[]
+  finalGrades    FinalGrade[]
+  conductGrades  ConductGrade[]
+  incidents      DisciplinaryIncident[]
+  reportCards    ReportCard[]
+
+  @@unique([studentId, courseId])
+  @@index([courseId, status])
+  @@map("enrollments")
+}
+
+// ----------------------------------------------------------------------------
+// ASISTENCIA Y REGISTRO ELECTRÓNICO
+// ----------------------------------------------------------------------------
+
+/// Hora de clase dictada. En Italia equivale a la "firma" del Registro
+/// Elettronico (signedAt/signedById + argomento). En Ecuador es opcional.
+model LessonSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  courseSubjectId String    @db.Uuid
+  date            DateTime  @db.Date
+  hourIndex       Int
+  topic           String? // tema tratado / argomento della lezione
+  homeworkNote    String? // compiti assegnati
+  signedById      String?   @db.Uuid
+  signedAt        DateTime?
+  createdAt       DateTime  @default(now())
+
+  courseSubject CourseSubject @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+  signedBy      User?         @relation(fields: [signedById], references: [id])
+  attendance    Attendance[]
+
+  @@unique([courseSubjectId, date, hourIndex])
+  @@map("lesson_sessions")
+}
+
+/// Un registro por estudiante y día (lessonSessionId = null → asistencia
+/// diaria) o por estudiante y hora de clase (lessonSessionId definido).
+/// El modo lo fija CountryConfig.config.attendance.mode ("DAILY" | "PER_LESSON").
+model Attendance {
+  id              String           @id @default(uuid()) @db.Uuid
+  enrollmentId    String           @db.Uuid
+  date            DateTime         @db.Date
+  lessonSessionId String?          @db.Uuid
+  status          AttendanceStatus
+  minutesLate     Int?
+  note            String?
+  justificationId String?          @db.Uuid
+  recordedById    String           @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  enrollment    Enrollment            @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  lessonSession LessonSession?        @relation(fields: [lessonSessionId], references: [id], onDelete: Cascade)
+  justification AbsenceJustification? @relation(fields: [justificationId], references: [id], onDelete: SetNull)
+  recordedBy    User                  @relation(fields: [recordedById], references: [id])
+
+  // Cubre el modo por hora. Para el modo diario (NULL no colisiona en
+  // Postgres) se añade en la migración un índice único parcial:
+  //   CREATE UNIQUE INDEX attendance_daily_uq ON attendance ("enrollmentId", date)
+  //   WHERE "lessonSessionId" IS NULL;
+  @@unique([enrollmentId, lessonSessionId])
+  @@index([enrollmentId, date])
+  @@index([date, status])
+  @@map("attendance")
+}
+
+/// Justificativo de ausencias/atrasos enviado por el estudiante o su
+/// representante, con adjunto opcional, para aprobación de director/docente.
+model AbsenceJustification {
+  id            String              @id @default(uuid()) @db.Uuid
+  enrollmentId  String              @db.Uuid
+  submittedById String              @db.Uuid
+  fromDate      DateTime            @db.Date
+  toDate        DateTime            @db.Date
+  reason        String
+  attachmentId  String?             @db.Uuid
+  status        JustificationStatus @default(PENDING)
+  reviewedById  String?             @db.Uuid
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime            @default(now())
+
+  enrollment  Enrollment   @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  submittedBy User         @relation("JustificationSubmitter", fields: [submittedById], references: [id])
+  reviewedBy  User?        @relation("JustificationReviewer", fields: [reviewedById], references: [id])
+  attachment  FileAsset?   @relation(fields: [attachmentId], references: [id])
+  attendances Attendance[]
+
+  @@index([enrollmentId, status])
+  @@map("absence_justifications")
+}
+
+// ----------------------------------------------------------------------------
+// ARCHIVOS
+// ----------------------------------------------------------------------------
+
+/// Metadatos de un archivo en S3 o disco local. `storageKey` sigue la
+/// convención {institutionId}/{ámbito}/{entidadId}/{uuid}-{nombre}.
+model FileAsset {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  uploaderId    String   @db.Uuid
+  storageKey    String   @unique
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  createdAt     DateTime @default(now())
+
+  institution           Institution            @relation(fields: [institutionId], references: [id])
+  uploader              User                   @relation(fields: [uploaderId], references: [id])
+  justifications        AbsenceJustification[]
+  assignmentAttachments AssignmentAttachment[]
+  submissionFiles       SubmissionFile[]
+  reportCards           ReportCard[]
+
+  @@index([institutionId])
+  @@map("file_assets")
+}
+
+// ----------------------------------------------------------------------------
+// LMS: TAREAS Y ENTREGAS
+// ----------------------------------------------------------------------------
+
+/// Categoría de evaluación del año lectivo, sembrada desde el perfil del país:
+/// EC → "Insumos" (FORMATIVE, 0.70) + "Evaluación sumativa" (SUMMATIVE, 0.30)
+/// IT → "Scritto", "Orale", "Pratico" (FORMATIVE, sin peso: media aritmética)
+model GradeCategory {
+  id             String            @id @default(uuid()) @db.Uuid
+  academicYearId String            @db.Uuid
+  code           String
+  name           String
+  kind           GradeCategoryKind
+  weight         Decimal?          @db.Decimal(5, 4)
+  order          Int               @default(0)
+
+  academicYear AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  assignments  Assignment[]
+  gradeItems   GradeItem[]
+
+  @@unique([academicYearId, code])
+  @@map("grade_categories")
+}
+
+model Assignment {
+  id              String         @id @default(uuid()) @db.Uuid
+  courseSubjectId String         @db.Uuid
+  periodId        String         @db.Uuid
+  categoryId      String?        @db.Uuid // null = tarea no calificada
+  createdById     String         @db.Uuid
+  title           String
+  instructions    String
+  type            AssignmentType @default(HOMEWORK)
+  maxScore        Decimal?       @db.Decimal(6, 2)
+  /// Rúbrica: [{ criterion, description, maxPoints, levels: [...] }]
+  rubric          Json?
+  dueAt           DateTime
+  allowLate       Boolean        @default(false)
+  publishedAt     DateTime? // null = borrador, invisible para estudiantes
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  courseSubject CourseSubject          @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+  period        AcademicPeriod         @relation(fields: [periodId], references: [id])
+  category      GradeCategory?         @relation(fields: [categoryId], references: [id])
+  createdBy     User                   @relation(fields: [createdById], references: [id])
+  attachments   AssignmentAttachment[]
+  submissions   Submission[]
+  gradeItem     GradeItem?
+
+  @@index([courseSubjectId, periodId])
+  @@index([dueAt])
+  @@map("assignments")
+}
+
+/// Material adjunto: archivo subido (fileId) o enlace externo (url).
+model AssignmentAttachment {
+  id           String  @id @default(uuid()) @db.Uuid
+  assignmentId String  @db.Uuid
+  title        String
+  fileId       String? @db.Uuid
+  url          String?
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  file       FileAsset? @relation(fields: [fileId], references: [id])
+
+  @@index([assignmentId])
+  @@map("assignment_attachments")
+}
+
+model Submission {
+  id           String           @id @default(uuid()) @db.Uuid
+  assignmentId String           @db.Uuid
+  enrollmentId String           @db.Uuid
+  status       SubmissionStatus @default(DRAFT)
+  textAnswer   String?
+  submittedAt  DateTime?
+  isLate       Boolean          @default(false)
+  feedback     String? // retroalimentación del docente
+  /// Puntaje por criterio de la rúbrica: [{ criterion, points, comment }]
+  rubricScores Json?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  assignment Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  enrollment Enrollment       @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  files      SubmissionFile[]
+  grade      Grade? // la nota vive en Grade: una sola fuente de verdad
+
+  @@unique([assignmentId, enrollmentId])
+  @@index([enrollmentId, status])
+  @@map("submissions")
+}
+
+model SubmissionFile {
+  submissionId String @db.Uuid
+  fileId       String @db.Uuid
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  file       FileAsset  @relation(fields: [fileId], references: [id])
+
+  @@id([submissionId, fileId])
+  @@map("submission_files")
+}
+
+// ----------------------------------------------------------------------------
+// LIBRO DE CALIFICACIONES
+// ----------------------------------------------------------------------------
+
+/// Columna del gradebook. Se crea a mano (lección oral, examen en papel) o
+/// automáticamente al publicar una tarea calificada (assignmentId).
+model GradeItem {
+  id              String   @id @default(uuid()) @db.Uuid
+  courseSubjectId String   @db.Uuid
+  periodId        String   @db.Uuid
+  categoryId      String   @db.Uuid
+  assignmentId    String?  @unique @db.Uuid
+  title           String
+  maxScore        Decimal  @db.Decimal(6, 2) // se normaliza a la escala del país
+  weight          Decimal  @default(1) @db.Decimal(5, 2) // peso dentro de la categoría
+  date            DateTime @db.Date
+  createdAt       DateTime @default(now())
+
+  courseSubject CourseSubject  @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+  period        AcademicPeriod @relation(fields: [periodId], references: [id])
+  category      GradeCategory  @relation(fields: [categoryId], references: [id])
+  assignment    Assignment?    @relation(fields: [assignmentId], references: [id], onDelete: SetNull)
+  grades        Grade[]
+
+  @@index([courseSubjectId, periodId])
+  @@map("grade_items")
+}
+
+/// Nota cruda de un estudiante en una columna. Entrada del motor de cálculo.
+model Grade {
+  id           String   @id @default(uuid()) @db.Uuid
+  gradeItemId  String   @db.Uuid
+  enrollmentId String   @db.Uuid
+  submissionId String?  @unique @db.Uuid
+  score        Decimal? @db.Decimal(6, 2) // null = pendiente
+  isExempt     Boolean  @default(false) // exonerado: no cuenta en el promedio
+  comment      String?
+  gradedById   String   @db.Uuid
+  gradedAt     DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  gradeItem  GradeItem   @relation(fields: [gradeItemId], references: [id], onDelete: Cascade)
+  enrollment Enrollment  @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  gradedBy   User        @relation(fields: [gradedById], references: [id])
+
+  @@unique([gradeItemId, enrollmentId])
+  @@index([enrollmentId])
+  @@map("grades")
+}
+
+/// Promedio de un periodo por materia. Salida del motor: se recalcula al
+/// cambiar notas y se congela (lockedAt) al cerrar el periodo.
+model PeriodGrade {
+  id              String    @id @default(uuid()) @db.Uuid
+  enrollmentId    String    @db.Uuid
+  courseSubjectId String    @db.Uuid
+  periodId        String    @db.Uuid
+  average         Decimal?  @db.Decimal(5, 2)
+  qualitativeCode String? // "DAR" | "AAR" | "PAAR" | "NAAR" · "Sufficiente"…
+  /// Desglose por categoría para auditoría y boletín.
+  breakdown       Json?
+  /// Voto propuesto por el docente si difiere del cálculo (scrutinio, IT).
+  overrideScore   Decimal?  @db.Decimal(5, 2)
+  overrideReason  String?
+  computedAt      DateTime  @default(now())
+  lockedAt        DateTime?
+
+  enrollment    Enrollment     @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  courseSubject CourseSubject  @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+  period        AcademicPeriod @relation(fields: [periodId], references: [id])
+
+  @@unique([enrollmentId, courseSubjectId, periodId])
+  @@index([courseSubjectId, periodId])
+  @@map("period_grades")
+}
+
+/// Resultado anual por materia.
+model FinalGrade {
+  id                 String      @id @default(uuid()) @db.Uuid
+  enrollmentId       String      @db.Uuid
+  courseSubjectId    String      @db.Uuid
+  average            Decimal?    @db.Decimal(5, 2)
+  /// Examen supletorio (EC) / recuperación del debito formativo (IT).
+  supplementaryScore Decimal?    @db.Decimal(5, 2)
+  finalScore         Decimal?    @db.Decimal(5, 2)
+  qualitativeCode    String?
+  status             FinalStatus @default(IN_PROGRESS)
+  computedAt         DateTime    @default(now())
+  lockedAt           DateTime?
+
+  enrollment    Enrollment    @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  courseSubject CourseSubject @relation(fields: [courseSubjectId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, courseSubjectId])
+  @@map("final_grades")
+}
+
+// ----------------------------------------------------------------------------
+// CONDUCTA Y DISCIPLINA
+// ----------------------------------------------------------------------------
+
+/// Comportamiento por periodo. IT: `score` numérico (voto in condotta, 1–10).
+/// EC: `qualitativeCode` (A–E), sin efecto en la promoción.
+model ConductGrade {
+  id              String   @id @default(uuid()) @db.Uuid
+  enrollmentId    String   @db.Uuid
+  periodId        String   @db.Uuid
+  score           Decimal? @db.Decimal(4, 2)
+  qualitativeCode String?
+  comment         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  enrollment Enrollment     @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  period     AcademicPeriod @relation(fields: [periodId], references: [id])
+
+  @@unique([enrollmentId, periodId])
+  @@map("conduct_grades")
+}
+
+model DisciplinaryIncident {
+  id                 String           @id @default(uuid()) @db.Uuid
+  enrollmentId       String           @db.Uuid
+  courseSubjectId    String?          @db.Uuid
+  reportedById       String           @db.Uuid
+  occurredAt         DateTime
+  severity           IncidentSeverity @default(NOTE)
+  description        String
+  actionTaken        String?
+  guardianNotifiedAt DateTime?
+  createdAt          DateTime         @default(now())
+
+  enrollment    Enrollment     @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  courseSubject CourseSubject? @relation(fields: [courseSubjectId], references: [id], onDelete: SetNull)
+  reportedBy    User           @relation(fields: [reportedById], references: [id])
+
+  @@index([enrollmentId, occurredAt])
+  @@map("disciplinary_incidents")
+}
+
+// ----------------------------------------------------------------------------
+// BOLETINES Y AUDITORÍA
+// ----------------------------------------------------------------------------
+
+/// Boletín/acta en PDF. periodId = null → documento de fin de año.
+model ReportCard {
+  id            String   @id @default(uuid()) @db.Uuid
+  enrollmentId  String   @db.Uuid
+  periodId      String?  @db.Uuid
+  fileId        String   @db.Uuid
+  templateKey   String // "ec-boletin-v1" | "it-pagella-v1"
+  generatedById String   @db.Uuid
+  generatedAt   DateTime @default(now())
+
+  enrollment  Enrollment      @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  period      AcademicPeriod? @relation(fields: [periodId], references: [id])
+  file        FileAsset       @relation(fields: [fileId], references: [id])
+  generatedBy User            @relation(fields: [generatedById], references: [id])
+
+  @@index([enrollmentId, periodId])
+  @@map("report_cards")
+}
+
+/// Bitácora inmutable de cambios sensibles (notas, asistencia, usuarios).
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  institutionId String   @db.Uuid
+  userId        String?  @db.Uuid
+  action        String // "grade.update", "attendance.justify"…
+  entity        String
+  entityId      String
+  before        Json?
+  after         Json?
+  ipAddress     String?
+  createdAt     DateTime @default(now())
+
+  institution Institution @relation(fields: [institutionId], references: [id])
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([institutionId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

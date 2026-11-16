@@ -1,0 +1,14 @@
+# Base de datos local de desarrollo.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: sge
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: sge_escolar
+    ports:
+      - "54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

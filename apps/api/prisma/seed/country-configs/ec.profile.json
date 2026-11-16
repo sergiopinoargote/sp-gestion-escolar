@@ -1,0 +1,86 @@
+{
+  "name": "Ecuador — Ministerio de Educación",
+  "locale": "es-EC",
+  "timezone": "America/Guayaquil",
+  "profile": {
+    "labels": {
+      "course": "Curso",
+      "section": "Paralelo",
+      "subject": "Asignatura",
+      "guardian": "Representante",
+      "period": "Trimestre",
+      "reportCard": "Boletín de calificaciones"
+    },
+    "attendance": {
+      "mode": "DAILY"
+    },
+    "levels": [
+      {
+        "code": "EGB",
+        "name": "Educación General Básica",
+        "years": 10,
+        "gradeNameTemplate": "{n}.º EGB"
+      },
+      {
+        "code": "BGU",
+        "name": "Bachillerato General Unificado",
+        "years": 3,
+        "tracks": [
+          {
+            "code": "CIENCIAS",
+            "name": "Ciencias"
+          },
+          {
+            "code": "TECNICO",
+            "name": "Técnico"
+          }
+        ],
+        "gradeNameTemplate": "{n}.º BGU {track}"
+      }
+    ],
+    "defaultPeriodScheme": "TRIMESTRES",
+    "periodSchemes": {
+      "TRIMESTRES": {
+        "name": "Trimestres",
+        "periods": [
+          {
+            "order": 1,
+            "name": "Primer Trimestre"
+          },
+          {
+            "order": 2,
+            "name": "Segundo Trimestre"
+          },
+          {
+            "order": 3,
+            "name": "Tercer Trimestre"
+          }
+        ]
+      },
+      "QUIMESTRES": {
+        "name": "Quimestres",
+        "periods": [
+          {
+            "order": 1,
+            "name": "Primer Quimestre"
+          },
+          {
+            "order": 2,
+            "name": "Segundo Quimestre"
+          }
+        ]
+      }
+    },
+    "conduct": {
+      "type": "QUALITATIVE",
+      "codes": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ]
+    },
+    "reportTemplate": "ec-boletin-v1"
+  }
+}

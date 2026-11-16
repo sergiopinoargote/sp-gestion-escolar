@@ -1,0 +1,20 @@
+{
+  "name": "sge-escolar",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @sge/grading-engine && npm run build -w @sge/api",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:start": "LC_ALL=en_US.UTF-8 pg_ctl -D .pgdata -o \"-p 54329 -c listen_addresses=localhost\" -l .pgdata/server.log -w start",
+    "db:stop": "pg_ctl -D .pgdata stop",
+    "db:validate": "npm run db:validate -w @sge/api",
+    "db:deploy": "npm run db:deploy -w @sge/api",
+    "db:seed": "npm run db:seed -w @sge/api",
+    "start:api": "npm run start -w @sge/api",
+    "test:api": "npm run test:api -w @sge/api"
+  }
+}

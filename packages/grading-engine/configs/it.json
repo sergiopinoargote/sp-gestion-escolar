@@ -1,0 +1,26 @@
+{
+  "countryCode": "IT",
+  "strategy": "arithmetic-mean",
+  "scale": { "min": 1, "max": 10, "passing": 6, "decimals": 2, "rounding": "HALF_UP" },
+  "qualitativeBands": [
+    { "code": "OTTIMO", "label": "Ottimo", "min": 10 },
+    { "code": "DISTINTO", "label": "Distinto", "min": 9 },
+    { "code": "BUONO", "label": "Buono", "min": 8 },
+    { "code": "DISCRETO", "label": "Discreto", "min": 7 },
+    { "code": "SUFFICIENTE", "label": "Sufficiente", "min": 6 },
+    { "code": "INSUFFICIENTE", "label": "Insufficiente", "min": 5 },
+    { "code": "GRAV_INSUFFICIENTE", "label": "Gravemente insufficiente", "min": 1 }
+  ],
+  "categories": [
+    { "code": "SCRITTO", "name": "Scritto", "kind": "FORMATIVE" },
+    { "code": "ORALE", "name": "Orale", "kind": "FORMATIVE" },
+    { "code": "PRATICO", "name": "Pratico", "kind": "FORMATIVE" }
+  ],
+  "final": {
+    "periodAggregation": "MEAN",
+    "decimals": 0,
+    "rounding": "HALF_UP",
+    "supplementary": { "minAverage": 1, "passingScore": 6 }
+  },
+  "promotion": { "conductMin": 6, "maxSupplementarySubjects": 3 }
+}

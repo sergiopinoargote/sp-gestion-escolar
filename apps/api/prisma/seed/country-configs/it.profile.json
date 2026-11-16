@@ -1,0 +1,89 @@
+{
+  "name": "Italia — Ministero dell'Istruzione e del Merito",
+  "locale": "it-IT",
+  "timezone": "Europe/Rome",
+  "profile": {
+    "labels": {
+      "course": "Classe",
+      "section": "Sezione",
+      "subject": "Materia",
+      "guardian": "Genitore / Tutore",
+      "period": "Quadrimestre",
+      "reportCard": "Pagella"
+    },
+    "attendance": {
+      "mode": "PER_LESSON"
+    },
+    "levels": [
+      {
+        "code": "PRIMARIA",
+        "name": "Scuola Primaria",
+        "years": 5,
+        "gradeNameTemplate": "{n}ª Primaria"
+      },
+      {
+        "code": "SECONDARIA_I",
+        "name": "Scuola Secondaria di Primo Grado",
+        "years": 3,
+        "gradeNameTemplate": "{n}ª Secondaria I grado"
+      },
+      {
+        "code": "SECONDARIA_II",
+        "name": "Scuola Secondaria di Secondo Grado",
+        "years": 5,
+        "tracks": [
+          {
+            "code": "LICEO",
+            "name": "Liceo"
+          },
+          {
+            "code": "TECNICO",
+            "name": "Tecnico"
+          },
+          {
+            "code": "PROFESSIONALE",
+            "name": "Professionale"
+          }
+        ],
+        "gradeNameTemplate": "{n}ª {track}"
+      }
+    ],
+    "defaultPeriodScheme": "QUADRIMESTRI",
+    "periodSchemes": {
+      "QUADRIMESTRI": {
+        "name": "Quadrimestri",
+        "periods": [
+          {
+            "order": 1,
+            "name": "Primo Quadrimestre"
+          },
+          {
+            "order": 2,
+            "name": "Secondo Quadrimestre"
+          }
+        ]
+      },
+      "TRIMESTRE_PENTAMESTRE": {
+        "name": "Trimestre + Pentamestre",
+        "periods": [
+          {
+            "order": 1,
+            "name": "Trimestre",
+            "share": 0.375
+          },
+          {
+            "order": 2,
+            "name": "Pentamestre",
+            "share": 0.625
+          }
+        ]
+      }
+    },
+    "conduct": {
+      "type": "NUMERIC",
+      "min": 1,
+      "max": 10
+    },
+    "reportTemplate": "it-pagella-v1"
+  }
+}
